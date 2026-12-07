@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.taskflow.backend.dto.CreateTaskRequest;
+import com.taskflow.backend.dto.UpdateTaskRequest;
 import com.taskflow.backend.entity.Task;
 import com.taskflow.backend.mapper.TaskMapper;
 
@@ -47,6 +48,47 @@ public class TaskService {
         return task;
     }
 
+    /**
+     * 编辑任务
+     */
+    public boolean updateTask(
+            Long userId,
+            Long taskId,
+            UpdateTaskRequest request) {
+
+        LambdaQueryWrapper<Task> query = new LambdaQueryWrapper<>();
+
+        query.eq(Task::getId, taskId)
+                .eq(Task::getUserId, userId);
+
+        Task task = taskMapper.selectOne(query);
+
+        if (task == null) {
+            return false;
+        }
+
+        LambdaUpdateWrapper<Task> update = new LambdaUpdateWrapper<>();
+
+        update.eq(Task::getId, taskId)
+                .eq(Task::getUserId, userId)
+                .set(Task::getTitle, request.title().trim())
+                .set(Task::getDescription, request.description())
+                .set(Task::getPriority,
+                        request.priority() == null ? task.getPriority() : request.priority())
+                .set(Task::getCategory,
+                        request.category() == null || request.category().isBlank()
+                                ? task.getCategory()
+                                : request.category().trim())
+                .set(Task::getDueDate, request.dueDate());
+
+        taskMapper.update(null, update);
+
+        return true;
+    }
+
+    /**
+     * 修改任务状态
+     */
     public boolean updateTaskStatus(Long userId, Long taskId, Integer status) {
         LambdaUpdateWrapper<Task> update = new LambdaUpdateWrapper<>();
 

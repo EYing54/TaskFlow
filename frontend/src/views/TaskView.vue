@@ -42,22 +42,16 @@
             aria-label="搜索任务"
           />
 
-          <button
-            type="button"
-            class="create-button"
-            @click="showCreate = !showCreate"
-          >
+          <button type="button" class="create-button" @click="toggleTaskForm">
             {{ showCreate ? "收起表单" : "+ 新建任务" }}
           </button>
         </div>
 
-        <!-- 新建任务表单 -->
-        <form
-          v-if="showCreate"
-          class="create-form"
-          @submit.prevent="createTask"
-        >
-          <h2>创建任务</h2>
+        <!-- 新建/编辑任务表单 -->
+        <form v-if="showCreate" class="create-form" @submit.prevent="saveTask">
+          <h2>
+            {{ editingTaskId === null ? "创建任务" : "编辑任务" }}
+          </h2>
 
           <div class="form-group">
             <label for="task-title">任务标题</label>
@@ -77,6 +71,7 @@
               id="task-description"
               v-model="newTask.description"
               placeholder="添加任务描述（可选）"
+              maxlength="2000"
               rows="3"
             ></textarea>
           </div>
@@ -106,7 +101,12 @@
 
           <div class="form-group">
             <label for="task-date">截止日期</label>
-            <input id="task-date" v-model="newTask.dueDate" type="date" />
+            <input
+              id="task-date"
+              v-model="newTask.dueDate"
+              type="date"
+              :min="minDueDate"
+            />
           </div>
 
           <p v-if="createError" class="form-error" role="alert">
@@ -117,14 +117,20 @@
             <button
               type="button"
               class="cancel-button"
-              :disabled="creating"
-              @click="showCreate = false"
+              :disabled="savingTask"
+              @click="closeTaskForm"
             >
               取消
             </button>
 
-            <button type="submit" class="submit-button" :disabled="creating">
-              {{ creating ? "创建中..." : "确认创建" }}
+            <button type="submit" class="submit-button" :disabled="savingTask">
+              {{
+                savingTask
+                  ? "保存中..."
+                  : editingTaskId === null
+                    ? "确认创建"
+                    : "保存修改"
+              }}
             </button>
           </div>
         </form>
@@ -137,7 +143,7 @@
         <!-- 任务列表 -->
         <div class="list-heading">
           <span>任务</span>
-          <span>状态 / 截止日期</span>
+          <span>操作 / 状态 / 截止日期</span>
         </div>
 
         <div v-if="loading" class="feedback">正在加载任务...</div>
@@ -190,8 +196,17 @@
               </div>
             </div>
 
-            <!-- 任务状态与截止日期 -->
+            <!-- 任务操作 -->
             <div class="task-side">
+              <button
+                type="button"
+                class="edit-button"
+                :disabled="updatingTaskId !== null || savingTask"
+                @click="openEdit(task)"
+              >
+                编辑
+              </button>
+
               <select
                 class="status-select"
                 :class="'status-' + task.status"
@@ -237,18 +252,31 @@ const currentStatus = ref("all");
 const updatingTaskId = ref(null);
 const updateError = ref("");
 
-// 新建任务状态
+// 新建和编辑任务状态
 const showCreate = ref(false);
-const creating = ref(false);
+const savingTask = ref(false);
 const createError = ref("");
+const editingTaskId = ref(null);
 
-const newTask = ref({
+// 任务表单数据
+const createEmptyTask = () => ({
   title: "",
   description: "",
   priority: 2,
   category: "学习",
   dueDate: "",
 });
+
+const newTask = ref(createEmptyTask());
+
+// 当前日期，限制截止日期不能选择过去的日期
+const today = new Date();
+
+const minDueDate = [
+  today.getFullYear(),
+  String(today.getMonth() + 1).padStart(2, "0"),
+  String(today.getDate()).padStart(2, "0"),
+].join("-");
 
 // 导航配置
 const navigation = [
@@ -314,8 +342,49 @@ const loadTasks = async () => {
   }
 };
 
-// 创建任务
-const createTask = async () => {
+// 重置表单
+const resetTaskForm = () => {
+  editingTaskId.value = null;
+  newTask.value = createEmptyTask();
+  createError.value = "";
+};
+
+// 打开或收起任务表单
+const toggleTaskForm = () => {
+  if (showCreate.value) {
+    closeTaskForm();
+    return;
+  }
+
+  resetTaskForm();
+  showCreate.value = true;
+};
+
+// 关闭任务表单
+const closeTaskForm = () => {
+  showCreate.value = false;
+  resetTaskForm();
+};
+
+// 打开编辑表单并填入原任务信息
+const openEdit = (task) => {
+  editingTaskId.value = task.id;
+
+  newTask.value = {
+    title: task.title || "",
+    description: task.description || "",
+    priority: task.priority ?? 2,
+    category: task.category || "学习",
+    dueDate: task.dueDate || "",
+  };
+
+  createError.value = "";
+  updateError.value = "";
+  showCreate.value = true;
+};
+
+// 新建或编辑任务
+const saveTask = async () => {
   createError.value = "";
 
   if (!newTask.value.title.trim()) {
@@ -323,31 +392,33 @@ const createTask = async () => {
     return;
   }
 
-  creating.value = true;
+  const payload = {
+    title: newTask.value.title.trim(),
+    description: newTask.value.description,
+    priority: newTask.value.priority,
+    category: newTask.value.category.trim() || "学习",
+    dueDate: newTask.value.dueDate || null,
+  };
+
+  savingTask.value = true;
 
   try {
-    await request.post("/api/tasks", {
-      title: newTask.value.title.trim(),
-      description: newTask.value.description,
-      priority: newTask.value.priority,
-      category: newTask.value.category.trim() || "学习",
-      dueDate: newTask.value.dueDate || null,
-    });
-
-    newTask.value = {
-      title: "",
-      description: "",
-      priority: 2,
-      category: "学习",
-      dueDate: "",
-    };
+    if (editingTaskId.value === null) {
+      // 新建任务
+      await request.post("/api/tasks", payload);
+    } else {
+      // 编辑任务
+      await request.put(`/api/tasks/${editingTaskId.value}`, payload);
+    }
 
     showCreate.value = false;
+    resetTaskForm();
+
     await loadTasks();
   } catch (error) {
-    createError.value = error.response?.data?.message || "创建任务失败";
+    createError.value = error.response?.data?.message || "保存任务失败";
   } finally {
-    creating.value = false;
+    savingTask.value = false;
   }
 };
 
@@ -535,7 +606,7 @@ onMounted(loadTasks);
   background: #306b57;
 }
 
-/* 新建任务表单 */
+/* 新建和编辑任务表单 */
 .create-form {
   display: flex;
   flex-direction: column;
@@ -744,7 +815,7 @@ onMounted(loadTasks);
   color: #999;
 }
 
-/* 任务状态与截止日期 */
+/* 任务操作 */
 .task-side {
   display: flex;
   flex-direction: column;
@@ -753,6 +824,27 @@ onMounted(loadTasks);
   min-width: 100px;
 }
 
+.edit-button {
+  padding: 5px 12px;
+  border: 1px solid #e2e2e2;
+  border-radius: 5px;
+  background: #fff;
+  color: #666;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.edit-button:hover {
+  border-color: #7ca795;
+  color: #397c65;
+}
+
+.edit-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* 任务状态 */
 .status-select {
   padding: 4px 8px;
   border: 1px solid #eaeaea;
