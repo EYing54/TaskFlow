@@ -61,25 +61,21 @@ public class TaskController {
                     .body(Map.of("message", "请先登录"));
         }
 
-        if (taskRequest.title() == null || taskRequest.title().isBlank()) {
+        String validationMessage = validateTaskFields(
+                taskRequest.title(),
+                taskRequest.description(),
+                taskRequest.priority(),
+                taskRequest.category());
+
+        if (validationMessage != null) {
             return ResponseEntity.badRequest()
-                    .body(Map.of("message", "任务标题不能为空"));
+                    .body(Map.of("message", validationMessage));
         }
 
-        if (taskRequest.title().trim().length() > 100) {
+        if (taskRequest.dueDate() != null
+                && taskRequest.dueDate().isBefore(LocalDate.now())) {
             return ResponseEntity.badRequest()
-                    .body(Map.of("message", "任务标题不能超过100个字符"));
-        }
-
-        if (taskRequest.priority() != null
-                && (taskRequest.priority() < 1 || taskRequest.priority() > 3)) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("message", "任务优先级无效"));
-        }
-
-        if (taskRequest.category() != null && taskRequest.category().length() > 30) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("message", "分类不能超过30个字符"));
+                    .body(Map.of("message", "截止日期不能早于今天"));
         }
 
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -102,41 +98,27 @@ public class TaskController {
                     .body(Map.of("message", "请先登录"));
         }
 
-        if (taskRequest.title() == null || taskRequest.title().isBlank()) {
+        String validationMessage = validateTaskFields(
+                taskRequest.title(),
+                taskRequest.description(),
+                taskRequest.priority(),
+                taskRequest.category());
+
+        if (validationMessage != null) {
             return ResponseEntity.badRequest()
-                    .body(Map.of("message", "任务标题不能为空"));
+                    .body(Map.of("message", validationMessage));
         }
 
-        if (taskRequest.title().trim().length() > 100) {
+        boolean updated;
+
+        try {
+            updated = taskService.updateTask(userId, taskId, taskRequest);
+        } catch (IllegalArgumentException exception) {
             return ResponseEntity.badRequest()
-                    .body(Map.of("message", "任务标题不能超过100个字符"));
+                    .body(Map.of("message", exception.getMessage()));
         }
 
-        if (taskRequest.description() != null
-                && taskRequest.description().length() > 2000) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("message", "任务描述不能超过2000个字符"));
-        }
-
-        if (taskRequest.priority() != null
-                && (taskRequest.priority() < 1 || taskRequest.priority() > 3)) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("message", "任务优先级无效"));
-        }
-
-        if (taskRequest.category() != null
-                && taskRequest.category().length() > 30) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("message", "分类不能超过30个字符"));
-        }
-
-        if (taskRequest.dueDate() != null
-                && taskRequest.dueDate().isBefore(LocalDate.now())) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("message", "截止日期不能早于今天"));
-        }
-
-        if (!taskService.updateTask(userId, taskId, taskRequest)) {
+        if (!updated) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("message", "任务不存在或无权限修改"));
         }
@@ -175,5 +157,37 @@ public class TaskController {
 
         return ResponseEntity.ok(
                 Map.of("message", "任务状态修改成功"));
+    }
+
+    /**
+     * 校验任务基础字段
+     */
+    private String validateTaskFields(
+            String title,
+            String description,
+            Integer priority,
+            String category) {
+
+        if (title == null || title.isBlank()) {
+            return "任务标题不能为空";
+        }
+
+        if (title.trim().length() > 100) {
+            return "任务标题不能超过100个字符";
+        }
+
+        if (description != null && description.length() > 2000) {
+            return "任务描述不能超过2000个字符";
+        }
+
+        if (priority != null && (priority < 1 || priority > 3)) {
+            return "任务优先级无效";
+        }
+
+        if (category != null && category.trim().length() > 30) {
+            return "分类不能超过30个字符";
+        }
+
+        return null;
     }
 }

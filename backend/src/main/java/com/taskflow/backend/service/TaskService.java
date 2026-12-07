@@ -1,6 +1,7 @@
 package com.taskflow.backend.service;
 
 import java.util.List;
+import java.time.LocalDate;
 
 import org.springframework.stereotype.Service;
 
@@ -65,6 +66,13 @@ public class TaskService {
 
         if (task == null) {
             return false;
+        }
+        // 检查截止日期是否为新设置的过去日期
+        if (request.dueDate() != null
+                && request.dueDate().isBefore(LocalDate.now())
+                && !request.dueDate().equals(task.getDueDate())) {
+
+            throw new IllegalArgumentException("截止日期不能早于今天");
         }
 
         LambdaUpdateWrapper<Task> update = new LambdaUpdateWrapper<>();
