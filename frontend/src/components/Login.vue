@@ -1,8 +1,8 @@
 <template>
-  <div class="login-container">
-    <form class="login-card" @submit.prevent="login">
+  <div class="auth-container">
+    <form class="auth-card" @submit.prevent="login">
       <h2>TaskFlow</h2>
-      <p>用户登录</p>
+      <p class="auth-subtitle">用户登录</p>
 
       <input
         v-model="username"
@@ -22,8 +22,17 @@
         {{ loading ? "登录中..." : "登录" }}
       </button>
 
-      <p v-if="message" class="message">
+      <p
+        v-if="message"
+        class="auth-message"
+        :class="{ success: registrationSuccess }"
+      >
         {{ message }}
+      </p>
+
+      <p class="auth-link">
+        还没有账号？
+        <router-link to="/register">立即注册</router-link>
       </p>
     </form>
   </div>
@@ -31,18 +40,23 @@
 
 <script setup>
 import { ref } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { userLogin } from "../api/user";
 
+const route = useRoute();
 const router = useRouter();
 
 const username = ref("");
 const password = ref("");
-const message = ref("");
 const loading = ref(false);
+
+const registrationSuccess = ref(route.query.registered === "true");
+
+const message = ref(registrationSuccess.value ? "注册成功，请登录" : "");
 
 const login = async () => {
   message.value = "";
+  registrationSuccess.value = false;
 
   if (!username.value.trim() || !password.value) {
     message.value = "请输入用户名和密码";
@@ -54,7 +68,7 @@ const login = async () => {
   try {
     await userLogin(username.value.trim(), password.value);
 
-    await router.push("/tasks");
+    await router.replace("/tasks");
   } catch (error) {
     message.value = error.response?.data?.message || "登录失败，请检查后端服务";
   } finally {
@@ -63,46 +77,4 @@ const login = async () => {
 };
 </script>
 
-<style scoped>
-.login-container {
-  min-height: 100vh;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.login-card {
-  width: 320px;
-  padding: 32px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  border: 1px solid #ddd;
-  border-radius: 12px;
-  background: white;
-}
-
-input,
-button {
-  padding: 12px;
-  border: 1px solid #ccc;
-  border-radius: 6px;
-  font-size: 14px;
-}
-
-button {
-  background: #409eff;
-  color: white;
-  border: none;
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.message {
-  text-align: center;
-}
-</style>
+<style scoped src="../assets/auth.css"></style>

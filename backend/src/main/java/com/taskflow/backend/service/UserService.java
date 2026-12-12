@@ -1,5 +1,8 @@
 package com.taskflow.backend.service;
 
+import java.nio.charset.StandardCharsets;
+
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -9,6 +12,7 @@ import com.taskflow.backend.mapper.UserMapper;
 
 @Service
 public class UserService {
+
     private final UserMapper userMapper;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
@@ -16,17 +20,67 @@ public class UserService {
         this.userMapper = userMapper;
     }
 
+    /**
+     * 根据用户名查询用户
+     */
     public User findByUsername(String username) {
-        LambdaQueryWrapper<User> queryWapper = new LambdaQueryWrapper<>();
-        queryWapper.eq(User::getUsername, username);
-        return userMapper.selectOne(queryWapper);
+        LambdaQueryWrapper<User> query = new LambdaQueryWrapper<>();
+
+        query.eq(User::getUsername, username);
+
+        return userMapper.selectOne(query);
     }
 
-    public boolean login(String username, String password) {
-        User user = findByUsername(username);
-        if (user == null) {
+    /**
+     * 根据用户ID查询用户
+     */
+    public User findById(Long userId) {
+        return userMapper.selectById(userId);
+    }
+
+    /**
+     * 用户注册
+     */
+    public boolean register(
+            String username,
+            String password,
+            String nickname) {
+
+        if (findByUsername(username) != null) {
             return false;
         }
-        return passwordEncoder.matches(password, user.getPassword());
+
+        User user = new User();
+
+        user.setUsername(username);
+        user.setPassword(passwordEncoder.encode(password));
+        user.setNickname(nickname);
+
+        try {
+            return userMapper.insert(user) > 0;
+        } catch (DuplicateKeyException exception) {
+            return false;
+        }
+    }
+
+    /**
+     * 用户身份验证
+     */
+    public User authenticate(String username, String password) {
+        User user = findByUsername(username);
+
+        if (user == null) {
+            return null;
+        }
+
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            return null;
+        }
+
+        if (!passwordEncoder.matches(password, user.getPassword())) {
+            return null;
+        }
+
+        return user;
     }
 }

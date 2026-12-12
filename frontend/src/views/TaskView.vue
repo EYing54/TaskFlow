@@ -105,7 +105,7 @@
               id="task-date"
               v-model="newTask.dueDate"
               type="date"
-              :min="minDueDate"
+              :min="taskDateMin"
             />
           </div>
 
@@ -258,6 +258,9 @@ const savingTask = ref(false);
 const createError = ref("");
 const editingTaskId = ref(null);
 
+// 保存编辑任务时的原始截止日期
+const originalDueDate = ref("");
+
 // 任务表单数据
 const createEmptyTask = () => ({
   title: "",
@@ -269,7 +272,7 @@ const createEmptyTask = () => ({
 
 const newTask = ref(createEmptyTask());
 
-// 当前日期，限制截止日期不能选择过去的日期
+// 当前日期
 const today = new Date();
 
 const minDueDate = [
@@ -277,6 +280,16 @@ const minDueDate = [
   String(today.getMonth() + 1).padStart(2, "0"),
   String(today.getDate()).padStart(2, "0"),
 ].join("-");
+
+// 根据任务原始日期动态计算最小可选日期
+const taskDateMin = computed(() => {
+  const isKeepingExistingOverdueDate =
+    originalDueDate.value !== "" &&
+    originalDueDate.value < minDueDate &&
+    newTask.value.dueDate === originalDueDate.value;
+
+  return isKeepingExistingOverdueDate ? originalDueDate.value : minDueDate;
+});
 
 // 导航配置
 const navigation = [
@@ -345,6 +358,7 @@ const loadTasks = async () => {
 // 重置表单
 const resetTaskForm = () => {
   editingTaskId.value = null;
+  originalDueDate.value = "";
   newTask.value = createEmptyTask();
   createError.value = "";
 };
@@ -369,6 +383,7 @@ const closeTaskForm = () => {
 // 打开编辑表单并填入原任务信息
 const openEdit = (task) => {
   editingTaskId.value = task.id;
+  originalDueDate.value = task.dueDate || "";
 
   newTask.value = {
     title: task.title || "",
