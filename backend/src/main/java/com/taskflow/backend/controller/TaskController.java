@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.taskflow.backend.dto.CreateTaskRequest;
 import com.taskflow.backend.dto.UpdateTaskRequest;
 import com.taskflow.backend.dto.UpdateTaskStatusRequest;
+import com.taskflow.backend.entity.Task;
 import com.taskflow.backend.service.TaskService;
 
 @RestController
@@ -38,18 +39,54 @@ public class TaskController {
         this.taskService = taskService;
     }
 
+    /**
+     * 查询任务列表
+     */
     @GetMapping
     public ResponseEntity<?> getTasks(HttpServletRequest httpRequest) {
         HttpSession session = httpRequest.getSession(false);
 
-        if (session == null || !(session.getAttribute("userId") instanceof Long userId)) {
+        if (session == null
+                || !(session.getAttribute("userId") instanceof Long userId)) {
+
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "请先登录"));
         }
 
-        return ResponseEntity.ok(taskService.getTasksByUserId(userId));
+        return ResponseEntity.ok(
+                taskService.getTasksByUserId(userId));
     }
 
+    /**
+     * 查询任务详情
+     */
+    @GetMapping("/{id}")
+    public ResponseEntity<?> getTaskDetail(
+            @PathVariable("id") Long taskId,
+            HttpServletRequest httpRequest) {
+
+        HttpSession session = httpRequest.getSession(false);
+
+        if (session == null
+                || !(session.getAttribute("userId") instanceof Long userId)) {
+
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "请先登录"));
+        }
+
+        Task task = taskService.getTaskById(userId, taskId);
+
+        if (task == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("message", "任务不存在或无权限查看"));
+        }
+
+        return ResponseEntity.ok(task);
+    }
+
+    /**
+     * 创建任务
+     */
     @PostMapping
     public ResponseEntity<?> createTask(
             @RequestBody CreateTaskRequest taskRequest,
@@ -57,7 +94,9 @@ public class TaskController {
 
         HttpSession session = httpRequest.getSession(false);
 
-        if (session == null || !(session.getAttribute("userId") instanceof Long userId)) {
+        if (session == null
+                || !(session.getAttribute("userId") instanceof Long userId)) {
+
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "请先登录"));
         }
@@ -75,6 +114,7 @@ public class TaskController {
 
         if (taskRequest.dueDate() != null
                 && taskRequest.dueDate().isBefore(LocalDate.now())) {
+
             return ResponseEntity.badRequest()
                     .body(Map.of("message", "截止日期不能早于今天"));
         }
@@ -94,7 +134,9 @@ public class TaskController {
 
         HttpSession session = httpRequest.getSession(false);
 
-        if (session == null || !(session.getAttribute("userId") instanceof Long userId)) {
+        if (session == null
+                || !(session.getAttribute("userId") instanceof Long userId)) {
+
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "请先登录"));
         }
@@ -139,7 +181,9 @@ public class TaskController {
 
         HttpSession session = httpRequest.getSession(false);
 
-        if (session == null || !(session.getAttribute("userId") instanceof Long userId)) {
+        if (session == null
+                || !(session.getAttribute("userId") instanceof Long userId)) {
+
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "请先登录"));
         }
@@ -170,7 +214,9 @@ public class TaskController {
 
         HttpSession session = httpRequest.getSession(false);
 
-        if (session == null || !(session.getAttribute("userId") instanceof Long userId)) {
+        if (session == null
+                || !(session.getAttribute("userId") instanceof Long userId)) {
+
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "请先登录"));
         }

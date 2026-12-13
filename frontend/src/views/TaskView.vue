@@ -31,7 +31,7 @@
             <p>管理日常事项，保持进度清晰。</p>
           </div>
 
-          <span class="total-count">{{ filteredTasks.length }} 项任务</span>
+          <span class="total-count"> {{ filteredTasks.length }} 项任务 </span>
         </header>
 
         <!-- 搜索与新建任务 -->
@@ -62,6 +62,7 @@
 
           <div class="form-group">
             <label for="task-title">任务标题</label>
+
             <input
               id="task-title"
               v-model="newTask.title"
@@ -74,6 +75,7 @@
 
           <div class="form-group">
             <label for="task-description">任务描述</label>
+
             <textarea
               id="task-description"
               v-model="newTask.description"
@@ -96,6 +98,7 @@
 
             <div class="form-group">
               <label for="task-category">分类</label>
+
               <input
                 id="task-category"
                 v-model="newTask.category"
@@ -108,6 +111,7 @@
 
           <div class="form-group">
             <label for="task-date">截止日期</label>
+
             <input
               id="task-date"
               v-model="newTask.dueDate"
@@ -157,6 +161,7 @@
 
         <div v-else-if="errorMessage" class="feedback">
           <p>{{ errorMessage }}</p>
+
           <button type="button" @click="loadTasks">重新加载</button>
         </div>
 
@@ -185,7 +190,14 @@
             <!-- 任务信息 -->
             <div class="task-info">
               <h3 :class="{ done: task.status === 2 }">
-                {{ task.title }}
+                <button
+                  type="button"
+                  class="task-title-button"
+                  :disabled="taskBusy"
+                  @click="openDetail(task.id)"
+                >
+                  {{ task.title }}
+                </button>
               </h3>
 
               <p v-if="task.description">
@@ -194,7 +206,9 @@
 
               <div class="task-meta">
                 <span>{{ task.category || "未分类" }}</span>
+
                 <span class="meta-separator">·</span>
+
                 <span :class="'priority-' + task.priority">
                   {{ priorityLabels[task.priority] || "普通" }}
                 </span>
@@ -204,6 +218,15 @@
             <!-- 任务操作 -->
             <div class="task-side">
               <div class="task-actions">
+                <button
+                  type="button"
+                  class="detail-button"
+                  :disabled="taskBusy"
+                  @click="openDetail(task.id)"
+                >
+                  详情
+                </button>
+
                 <button
                   type="button"
                   class="edit-button"
@@ -240,13 +263,23 @@
                 </option>
               </select>
 
-              <time v-if="task.dueDate">{{ task.dueDate }}</time>
-              <span v-else class="no-date">无截止日期</span>
+              <time v-if="task.dueDate">
+                {{ task.dueDate }}
+              </time>
+
+              <span v-else class="no-date"> 无截止日期 </span>
             </div>
           </article>
         </div>
       </div>
     </main>
+
+    <!-- 任务详情弹窗 -->
+    <TaskDetail
+      v-if="detailTaskId !== null"
+      :task-id="detailTaskId"
+      @close="closeDetail"
+    />
   </div>
 </template>
 
@@ -254,6 +287,7 @@
 import { ref, computed, onMounted } from "vue";
 import request from "../utils/request";
 import UserMenu from "../components/UserMenu.vue";
+import TaskDetail from "../components/TaskDetail.vue";
 
 // 任务列表状态
 const tasks = ref([]);
@@ -266,6 +300,9 @@ const currentStatus = ref("all");
 const updatingTaskId = ref(null);
 const deletingTaskId = ref(null);
 const updateError = ref("");
+
+// 任务详情状态
+const detailTaskId = ref(null);
 
 // 新建和编辑任务状态
 const showCreate = ref(false);
@@ -370,12 +407,27 @@ const loadTasks = async () => {
 
   try {
     const response = await request.get("/api/tasks");
+
     tasks.value = response.data;
   } catch (error) {
     errorMessage.value = error.response?.data?.message || "任务加载失败";
   } finally {
     loading.value = false;
   }
+};
+
+// 打开任务详情
+const openDetail = (taskId) => {
+  if (taskBusy.value) {
+    return;
+  }
+
+  detailTaskId.value = taskId;
+};
+
+// 关闭任务详情
+const closeDetail = () => {
+  detailTaskId.value = null;
 };
 
 // 重置表单
@@ -398,12 +450,14 @@ const toggleTaskForm = () => {
   }
 
   resetTaskForm();
+
   showCreate.value = true;
 };
 
 // 关闭任务表单
 const closeTaskForm = () => {
   showCreate.value = false;
+
   resetTaskForm();
 };
 
@@ -462,6 +516,7 @@ const saveTask = async () => {
     }
 
     showCreate.value = false;
+
     resetTaskForm();
 
     await loadTasks();
@@ -875,11 +930,35 @@ onMounted(loadTasks);
   text-decoration: line-through;
 }
 
+.task-title-button {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.task-title-button:hover {
+  color: #397c65;
+}
+
+.task-title-button:disabled {
+  cursor: not-allowed;
+}
+
+.task-info h3.done .task-title-button {
+  text-decoration: line-through;
+}
+
 .task-info p {
   margin: 0 0 10px;
   color: #898989;
   font-size: 13px;
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .task-meta {
@@ -920,6 +999,7 @@ onMounted(loadTasks);
   gap: 8px;
 }
 
+.detail-button,
 .edit-button,
 .delete-button {
   padding: 5px 12px;
@@ -932,6 +1012,7 @@ onMounted(loadTasks);
   cursor: pointer;
 }
 
+.detail-button:hover,
 .edit-button:hover {
   border-color: #7ca795;
   color: #397c65;
@@ -947,6 +1028,7 @@ onMounted(loadTasks);
   background: #fff7f6;
 }
 
+.detail-button:disabled,
 .edit-button:disabled,
 .delete-button:disabled {
   opacity: 0.6;
@@ -1076,6 +1158,7 @@ onMounted(loadTasks);
   }
 
   .task-actions {
+    max-width: 130px;
     flex-wrap: wrap;
     justify-content: flex-end;
   }

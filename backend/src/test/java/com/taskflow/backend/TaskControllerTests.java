@@ -85,16 +85,89 @@ class TaskControllerTests {
     private Task createTestTask(User user) {
         CreateTaskRequest request = new CreateTaskRequest(
                 "测试任务",
-                "用于验证任务删除功能",
+                "用于验证任务管理功能",
                 2,
                 "学习",
                 null);
 
-        Task task = taskService.createTask(user.getId(), request);
+        Task task = taskService.createTask(
+                user.getId(),
+                request);
 
         assertNotNull(task.getId());
 
         return task;
+    }
+
+    /**
+     * 用户可以查看自己的任务详情
+     */
+    @Test
+    void getTaskDetailShouldAllowOwner() throws Exception {
+        User user = createTestUser();
+        Task task = createTestTask(user);
+
+        mockMvc.perform(get("/api/tasks/{id}", task.getId())
+                .session(createSession(user)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(task.getId()))
+                .andExpect(jsonPath("$.title").value("测试任务"))
+                .andExpect(jsonPath("$.description")
+                        .value("用于验证任务管理功能"))
+                .andExpect(jsonPath("$.priority").value(2))
+                .andExpect(jsonPath("$.status").value(0))
+                .andExpect(jsonPath("$.category").value("学习"))
+                .andExpect(jsonPath("$.source").value(1))
+                .andExpect(jsonPath("$.createTime").exists())
+                .andExpect(jsonPath("$.updateTime").exists());
+    }
+
+    /**
+     * 用户不能查看其他用户的任务详情
+     */
+    @Test
+    void getTaskDetailShouldRejectOtherUser() throws Exception {
+        User owner = createTestUser();
+        User otherUser = createTestUser();
+        Task task = createTestTask(owner);
+
+        mockMvc.perform(get("/api/tasks/{id}", task.getId())
+                .session(createSession(otherUser)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message")
+                        .value("任务不存在或无权限查看"))
+                .andExpect(jsonPath("$.title").doesNotExist());
+    }
+
+    /**
+     * 未登录用户不能查看任务详情
+     */
+    @Test
+    void getTaskDetailShouldRejectUnauthenticatedUser()
+            throws Exception {
+
+        User user = createTestUser();
+        Task task = createTestTask(user);
+
+        mockMvc.perform(get("/api/tasks/{id}", task.getId()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    /**
+     * 查询已删除的任务应返回404
+     */
+    @Test
+    void getTaskDetailShouldRejectMissingTask() throws Exception {
+        User user = createTestUser();
+        Task task = createTestTask(user);
+
+        assertTrue(taskService.deleteTask(
+                user.getId(),
+                task.getId()));
+
+        mockMvc.perform(get("/api/tasks/{id}", task.getId())
+                .session(createSession(user)))
+                .andExpect(status().isNotFound());
     }
 
     /**
@@ -110,7 +183,8 @@ class TaskControllerTests {
         mockMvc.perform(delete("/api/tasks/{id}", task.getId())
                 .session(session))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("任务删除成功"));
+                .andExpect(jsonPath("$.message")
+                        .value("任务删除成功"));
 
         mockMvc.perform(get("/api/tasks")
                 .session(session))
@@ -141,7 +215,9 @@ class TaskControllerTests {
      * 未登录用户不能删除任务
      */
     @Test
-    void deleteTaskShouldRejectUnauthenticatedUser() throws Exception {
+    void deleteTaskShouldRejectUnauthenticatedUser()
+            throws Exception {
+
         User user = createTestUser();
         Task task = createTestTask(user);
 
@@ -160,6 +236,7 @@ class TaskControllerTests {
     void deleteTaskShouldRejectMissingTask() throws Exception {
         User user = createTestUser();
         Task task = createTestTask(user);
+
         MockHttpSession session = createSession(user);
 
         mockMvc.perform(delete("/api/tasks/{id}", task.getId())

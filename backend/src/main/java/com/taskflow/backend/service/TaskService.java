@@ -21,6 +21,9 @@ public class TaskService {
         this.taskMapper = taskMapper;
     }
 
+    /**
+     * 查询用户的全部任务
+     */
     public List<Task> getTasksByUserId(Long userId) {
         LambdaQueryWrapper<Task> query = new LambdaQueryWrapper<>();
 
@@ -30,6 +33,21 @@ public class TaskService {
         return taskMapper.selectList(query);
     }
 
+    /**
+     * 查询指定用户的任务详情
+     */
+    public Task getTaskById(Long userId, Long taskId) {
+        LambdaQueryWrapper<Task> query = new LambdaQueryWrapper<>();
+
+        query.eq(Task::getId, taskId)
+                .eq(Task::getUserId, userId);
+
+        return taskMapper.selectOne(query);
+    }
+
+    /**
+     * 创建任务
+     */
     public Task createTask(Long userId, CreateTaskRequest request) {
         Task task = new Task();
 
@@ -57,12 +75,7 @@ public class TaskService {
             Long taskId,
             UpdateTaskRequest request) {
 
-        LambdaQueryWrapper<Task> query = new LambdaQueryWrapper<>();
-
-        query.eq(Task::getId, taskId)
-                .eq(Task::getUserId, userId);
-
-        Task task = taskMapper.selectOne(query);
+        Task task = getTaskById(userId, taskId);
 
         if (task == null) {
             return false;
@@ -83,7 +96,9 @@ public class TaskService {
                 .set(Task::getTitle, request.title().trim())
                 .set(Task::getDescription, request.description())
                 .set(Task::getPriority,
-                        request.priority() == null ? task.getPriority() : request.priority())
+                        request.priority() == null
+                                ? task.getPriority()
+                                : request.priority())
                 .set(Task::getCategory,
                         request.category() == null || request.category().isBlank()
                                 ? task.getCategory()
@@ -98,7 +113,11 @@ public class TaskService {
     /**
      * 修改任务状态
      */
-    public boolean updateTaskStatus(Long userId, Long taskId, Integer status) {
+    public boolean updateTaskStatus(
+            Long userId,
+            Long taskId,
+            Integer status) {
+
         LambdaUpdateWrapper<Task> update = new LambdaUpdateWrapper<>();
 
         update.eq(Task::getId, taskId)
