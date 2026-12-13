@@ -1,13 +1,19 @@
 package com.taskflow.backend.service;
 
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+
 import com.taskflow.backend.dto.CreateTaskRequest;
+import com.taskflow.backend.dto.TaskPageResponse;
 import com.taskflow.backend.dto.UpdateTaskRequest;
 import com.taskflow.backend.entity.Task;
 import com.taskflow.backend.mapper.TaskMapper;
@@ -28,9 +34,105 @@ public class TaskService {
         LambdaQueryWrapper<Task> query = new LambdaQueryWrapper<>();
 
         query.eq(Task::getUserId, userId)
-                .orderByDesc(Task::getCreateTime);
+                .orderByDesc(Task::getCreateTime)
+                .orderByDesc(Task::getId);
 
         return taskMapper.selectList(query);
+    }
+
+    /**
+     * 根据条件分页查询任务
+     */
+    @Transactional(readOnly = true)
+    public TaskPageResponse getTaskPage(
+            Long userId,
+            int page,
+            int size,
+            String keyword,
+            Integer status,
+            Integer priority,
+            String category) {
+
+        LambdaQueryWrapper<Task> query = new LambdaQueryWrapper<>();
+
+        // 用户归属校验
+        query.eq(Task::getUserId, userId);
+
+        // 搜索任务标题和描述
+        if (keyword != null && !keyword.isBlank()) {
+            String search = keyword.trim();
+
+            query.and(condition -> condition
+                    .like(Task::getTitle, search)
+                    .or()
+                    .like(Task::getDescription, search));
+        }
+
+        // 任务状态筛选
+        if (status != null) {
+            query.eq(Task::getStatus, status);
+        }
+
+        // 优先级筛选
+        if (priority != null) {
+            query.eq(Task::getPriority, priority);
+        }
+
+        // 任务分类筛选
+        if (category != null && !category.isBlank()) {
+            query.eq(Task::getCategory, category.trim());
+        }
+
+        // 按创建时间及任务ID倒序排列
+        query.orderByDesc(Task::getCreateTime)
+                .orderByDesc(Task::getId);
+
+        Page<Task> pageRequest = new Page<>(page, size);
+
+        Page<Task> result = taskMapper.selectPage(
+                pageRequest,
+                query);
+
+        return new TaskPageResponse(
+                result.getRecords(),
+                result.getTotal(),
+                result.getCurrent(),
+                result.getSize(),
+                result.getPages(),
+                getTaskCounts(userId));
+    }
+
+    /**
+     * 统计用户的全部任务及各状态任务数量
+     */
+    public Map<String, Long> getTaskCounts(Long userId) {
+        Map<String, Long> counts = new LinkedHashMap<>();
+
+        LambdaQueryWrapper<Task> query = new LambdaQueryWrapper<>();
+
+        query.eq(Task::getUserId, userId);
+
+        counts.put("all", taskMapper.selectCount(query));
+        counts.put("0", countTasksByStatus(userId, 0));
+        counts.put("1", countTasksByStatus(userId, 1));
+        counts.put("2", countTasksByStatus(userId, 2));
+
+        return counts;
+    }
+
+    /**
+     * 统计指定状态的任务数量
+     */
+    private long countTasksByStatus(
+            Long userId,
+            Integer status) {
+
+        LambdaQueryWrapper<Task> query = new LambdaQueryWrapper<>();
+
+        query.eq(Task::getUserId, userId)
+                .eq(Task::getStatus, status);
+
+        return taskMapper.selectCount(query);
     }
 
     /**
@@ -54,11 +156,17 @@ public class TaskService {
         task.setUserId(userId);
         task.setTitle(request.title().trim());
         task.setDescription(request.description());
-        task.setPriority(request.priority() == null ? 2 : request.priority());
+
+        task.setPriority(
+                request.priority() == null ? 2 : request.priority());
+
         task.setStatus(0);
-        task.setCategory(request.category() == null || request.category().isBlank()
-                ? "学习"
-                : request.category().trim());
+
+        task.setCategory(
+                request.category() == null || request.category().isBlank()
+                        ? "学习"
+                        : request.category().trim());
+
         task.setDueDate(request.dueDate());
         task.setSource(1);
 
