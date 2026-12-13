@@ -98,7 +98,7 @@
 
 <script setup>
 import { ref, onMounted } from "vue";
-import request from "../utils/request";
+import { getTaskDetail } from "../api/task";
 
 const props = defineProps({
   taskId: {
@@ -146,7 +146,7 @@ const loadTask = async () => {
   errorMessage.value = "";
 
   try {
-    const response = await request.get(`/api/tasks/${props.taskId}`);
+    const response = await getTaskDetail(props.taskId);
 
     task.value = response.data;
   } catch (error) {

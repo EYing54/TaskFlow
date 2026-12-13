@@ -285,7 +285,9 @@
 
 <script setup>
 import { ref, computed, onMounted } from "vue";
-import request from "../utils/request";
+
+import * as taskApi from "../api/task";
+
 import UserMenu from "../components/UserMenu.vue";
 import TaskDetail from "../components/TaskDetail.vue";
 
@@ -406,7 +408,7 @@ const loadTasks = async () => {
   errorMessage.value = "";
 
   try {
-    const response = await request.get("/api/tasks");
+    const response = await taskApi.getTasks();
 
     tasks.value = response.data;
   } catch (error) {
@@ -509,10 +511,10 @@ const saveTask = async () => {
   try {
     if (editingTaskId.value === null) {
       // 新建任务
-      await request.post("/api/tasks", payload);
+      await taskApi.createTask(payload);
     } else {
       // 编辑任务
-      await request.put(`/api/tasks/${editingTaskId.value}`, payload);
+      await taskApi.updateTask(editingTaskId.value, payload);
     }
 
     showCreate.value = false;
@@ -543,9 +545,7 @@ const updateTaskStatus = async (taskId, status) => {
   updatingTaskId.value = taskId;
 
   try {
-    await request.patch(`/api/tasks/${taskId}/status`, {
-      status,
-    });
+    await taskApi.updateTaskStatus(taskId, status);
 
     const currentTask = tasks.value.find((item) => item.id === taskId);
 
@@ -579,7 +579,7 @@ const deleteTask = async (task) => {
   deletingTaskId.value = task.id;
 
   try {
-    await request.delete(`/api/tasks/${task.id}`);
+    await taskApi.deleteTask(task.id);
 
     tasks.value = tasks.value.filter((item) => item.id !== task.id);
 
