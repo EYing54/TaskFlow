@@ -17,6 +17,8 @@
           <span class="nav-count">{{ getCount(item.value) }}</span>
         </button>
       </div>
+
+      <UserMenu />
     </aside>
 
     <!-- 右侧主要内容 -->
@@ -89,6 +91,7 @@
 
             <div class="form-group">
               <label for="task-category">分类</label>
+
               <input
                 id="task-category"
                 v-model="newTask.category"
@@ -101,6 +104,7 @@
 
           <div class="form-group">
             <label for="task-date">截止日期</label>
+
             <input
               id="task-date"
               v-model="newTask.dueDate"
@@ -150,6 +154,7 @@
 
         <div v-else-if="errorMessage" class="feedback">
           <p>{{ errorMessage }}</p>
+
           <button type="button" @click="loadTasks">重新加载</button>
         </div>
 
@@ -240,6 +245,7 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
 import request from "../utils/request";
+import UserMenu from "../components/UserMenu.vue";
 
 // 任务列表状态
 const tasks = ref([]);
@@ -347,6 +353,7 @@ const loadTasks = async () => {
 
   try {
     const response = await request.get("/api/tasks");
+
     tasks.value = response.data;
   } catch (error) {
     errorMessage.value = error.response?.data?.message || "任务加载失败";
@@ -371,12 +378,14 @@ const toggleTaskForm = () => {
   }
 
   resetTaskForm();
+
   showCreate.value = true;
 };
 
 // 关闭任务表单
 const closeTaskForm = () => {
   showCreate.value = false;
+
   resetTaskForm();
 };
 
@@ -427,6 +436,7 @@ const saveTask = async () => {
     }
 
     showCreate.value = false;
+
     resetTaskForm();
 
     await loadTasks();
@@ -488,6 +498,9 @@ onMounted(loadTasks);
 
 /* 左侧导航栏 */
 .sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
   width: 236px;
   height: 100%;
   box-sizing: border-box;
