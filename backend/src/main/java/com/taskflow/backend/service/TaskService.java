@@ -1,7 +1,7 @@
 package com.taskflow.backend.service;
 
-import java.util.List;
 import java.time.LocalDate;
+import java.util.List;
 
 import org.springframework.stereotype.Service;
 
@@ -67,6 +67,7 @@ public class TaskService {
         if (task == null) {
             return false;
         }
+
         // 检查截止日期是否为新设置的过去日期
         if (request.dueDate() != null
                 && request.dueDate().isBefore(LocalDate.now())
@@ -105,5 +106,17 @@ public class TaskService {
                 .set(Task::getStatus, status);
 
         return taskMapper.update(null, update) > 0;
+    }
+
+    /**
+     * 删除指定用户的任务
+     */
+    public boolean deleteTask(Long userId, Long taskId) {
+        LambdaQueryWrapper<Task> query = new LambdaQueryWrapper<>();
+
+        query.eq(Task::getId, taskId)
+                .eq(Task::getUserId, userId);
+
+        return taskMapper.delete(query) > 0;
     }
 }

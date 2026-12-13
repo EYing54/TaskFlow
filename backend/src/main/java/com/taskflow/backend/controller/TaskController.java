@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -157,6 +158,30 @@ public class TaskController {
 
         return ResponseEntity.ok(
                 Map.of("message", "任务状态修改成功"));
+    }
+
+    /**
+     * 删除任务
+     */
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> deleteTask(
+            @PathVariable("id") Long taskId,
+            HttpServletRequest httpRequest) {
+
+        HttpSession session = httpRequest.getSession(false);
+
+        if (session == null || !(session.getAttribute("userId") instanceof Long userId)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "请先登录"));
+        }
+
+        if (!taskService.deleteTask(userId, taskId)) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("message", "任务不存在或无权限删除"));
+        }
+
+        return ResponseEntity.ok(
+                Map.of("message", "任务删除成功"));
     }
 
     /**

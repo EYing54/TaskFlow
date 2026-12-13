@@ -31,7 +31,7 @@
             <p>管理日常事项，保持进度清晰。</p>
           </div>
 
-          <span class="total-count"> {{ filteredTasks.length }} 项任务 </span>
+          <span class="total-count">{{ filteredTasks.length }} 项任务</span>
         </header>
 
         <!-- 搜索与新建任务 -->
@@ -44,7 +44,12 @@
             aria-label="搜索任务"
           />
 
-          <button type="button" class="create-button" @click="toggleTaskForm">
+          <button
+            type="button"
+            class="create-button"
+            :disabled="taskBusy"
+            @click="toggleTaskForm"
+          >
             {{ showCreate ? "收起表单" : "+ 新建任务" }}
           </button>
         </div>
@@ -91,7 +96,6 @@
 
             <div class="form-group">
               <label for="task-category">分类</label>
-
               <input
                 id="task-category"
                 v-model="newTask.category"
@@ -104,7 +108,6 @@
 
           <div class="form-group">
             <label for="task-date">截止日期</label>
-
             <input
               id="task-date"
               v-model="newTask.dueDate"
@@ -121,13 +124,13 @@
             <button
               type="button"
               class="cancel-button"
-              :disabled="savingTask"
+              :disabled="taskBusy"
               @click="closeTaskForm"
             >
               取消
             </button>
 
-            <button type="submit" class="submit-button" :disabled="savingTask">
+            <button type="submit" class="submit-button" :disabled="taskBusy">
               {{
                 savingTask
                   ? "保存中..."
@@ -139,7 +142,7 @@
           </div>
         </form>
 
-        <!-- 状态修改错误提示 -->
+        <!-- 任务操作错误提示 -->
         <p v-if="updateError" class="update-error" role="alert">
           {{ updateError }}
         </p>
@@ -154,7 +157,6 @@
 
         <div v-else-if="errorMessage" class="feedback">
           <p>{{ errorMessage }}</p>
-
           <button type="button" @click="loadTasks">重新加载</button>
         </div>
 
@@ -173,7 +175,7 @@
               type="button"
               class="task-indicator"
               :class="{ completed: task.status === 2 }"
-              :disabled="updatingTaskId !== null"
+              :disabled="taskBusy"
               :aria-label="task.status === 2 ? '恢复待办' : '完成任务'"
               @click="updateTaskStatus(task.id, task.status === 2 ? 0 : 2)"
             >
@@ -192,9 +194,7 @@
 
               <div class="task-meta">
                 <span>{{ task.category || "未分类" }}</span>
-
                 <span class="meta-separator">·</span>
-
                 <span :class="'priority-' + task.priority">
                   {{ priorityLabels[task.priority] || "普通" }}
                 </span>
@@ -203,20 +203,31 @@
 
             <!-- 任务操作 -->
             <div class="task-side">
-              <button
-                type="button"
-                class="edit-button"
-                :disabled="updatingTaskId !== null || savingTask"
-                @click="openEdit(task)"
-              >
-                编辑
-              </button>
+              <div class="task-actions">
+                <button
+                  type="button"
+                  class="edit-button"
+                  :disabled="taskBusy"
+                  @click="openEdit(task)"
+                >
+                  编辑
+                </button>
+
+                <button
+                  type="button"
+                  class="delete-button"
+                  :disabled="taskBusy"
+                  @click="deleteTask(task)"
+                >
+                  {{ deletingTaskId === task.id ? "删除中..." : "删除" }}
+                </button>
+              </div>
 
               <select
                 class="status-select"
                 :class="'status-' + task.status"
                 :value="task.status"
-                :disabled="updatingTaskId !== null"
+                :disabled="taskBusy"
                 aria-label="任务状态"
                 @change="updateTaskStatus(task.id, Number($event.target.value))"
               >
@@ -229,11 +240,8 @@
                 </option>
               </select>
 
-              <time v-if="task.dueDate">
-                {{ task.dueDate }}
-              </time>
-
-              <span v-else class="no-date"> 无截止日期 </span>
+              <time v-if="task.dueDate">{{ task.dueDate }}</time>
+              <span v-else class="no-date">无截止日期</span>
             </div>
           </article>
         </div>
@@ -254,8 +262,9 @@ const errorMessage = ref("");
 const keyword = ref("");
 const currentStatus = ref("all");
 
-// 任务状态修改
+// 任务状态修改与删除
 const updatingTaskId = ref(null);
+const deletingTaskId = ref(null);
 const updateError = ref("");
 
 // 新建和编辑任务状态
@@ -266,6 +275,14 @@ const editingTaskId = ref(null);
 
 // 保存编辑任务时的原始截止日期
 const originalDueDate = ref("");
+
+// 避免多个任务修改请求同时执行
+const taskBusy = computed(
+  () =>
+    updatingTaskId.value !== null ||
+    deletingTaskId.value !== null ||
+    savingTask.value,
+);
 
 // 任务表单数据
 const createEmptyTask = () => ({
@@ -353,7 +370,6 @@ const loadTasks = async () => {
 
   try {
     const response = await request.get("/api/tasks");
-
     tasks.value = response.data;
   } catch (error) {
     errorMessage.value = error.response?.data?.message || "任务加载失败";
@@ -372,25 +388,31 @@ const resetTaskForm = () => {
 
 // 打开或收起任务表单
 const toggleTaskForm = () => {
+  if (taskBusy.value) {
+    return;
+  }
+
   if (showCreate.value) {
     closeTaskForm();
     return;
   }
 
   resetTaskForm();
-
   showCreate.value = true;
 };
 
 // 关闭任务表单
 const closeTaskForm = () => {
   showCreate.value = false;
-
   resetTaskForm();
 };
 
 // 打开编辑表单并填入原任务信息
 const openEdit = (task) => {
+  if (taskBusy.value) {
+    return;
+  }
+
   editingTaskId.value = task.id;
   originalDueDate.value = task.dueDate || "";
 
@@ -409,6 +431,10 @@ const openEdit = (task) => {
 
 // 新建或编辑任务
 const saveTask = async () => {
+  if (taskBusy.value) {
+    return;
+  }
+
   createError.value = "";
 
   if (!newTask.value.title.trim()) {
@@ -436,7 +462,6 @@ const saveTask = async () => {
     }
 
     showCreate.value = false;
-
     resetTaskForm();
 
     await loadTasks();
@@ -449,7 +474,7 @@ const saveTask = async () => {
 
 // 修改任务状态
 const updateTaskStatus = async (taskId, status) => {
-  if (updatingTaskId.value !== null) {
+  if (taskBusy.value) {
     return;
   }
 
@@ -478,6 +503,38 @@ const updateTaskStatus = async (taskId, status) => {
     await loadTasks();
   } finally {
     updatingTaskId.value = null;
+  }
+};
+
+// 删除任务
+const deleteTask = async (task) => {
+  if (taskBusy.value) {
+    return;
+  }
+
+  const confirmed = window.confirm(
+    `确定删除任务“${task.title}”吗？删除后无法恢复。`,
+  );
+
+  if (!confirmed) {
+    return;
+  }
+
+  updateError.value = "";
+  deletingTaskId.value = task.id;
+
+  try {
+    await request.delete(`/api/tasks/${task.id}`);
+
+    tasks.value = tasks.value.filter((item) => item.id !== task.id);
+
+    if (editingTaskId.value === task.id) {
+      closeTaskForm();
+    }
+  } catch (error) {
+    updateError.value = error.response?.data?.message || "任务删除失败";
+  } finally {
+    deletingTaskId.value = null;
   }
 };
 
@@ -632,6 +689,11 @@ onMounted(loadTasks);
 
 .create-button:hover {
   background: #306b57;
+}
+
+.create-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 /* 新建和编辑任务表单 */
@@ -852,13 +914,21 @@ onMounted(loadTasks);
   min-width: 100px;
 }
 
-.edit-button {
+.task-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.edit-button,
+.delete-button {
   padding: 5px 12px;
   border: 1px solid #e2e2e2;
   border-radius: 5px;
   background: #fff;
   color: #666;
   font-size: 12px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -867,7 +937,18 @@ onMounted(loadTasks);
   color: #397c65;
 }
 
-.edit-button:disabled {
+.delete-button {
+  color: #999;
+}
+
+.delete-button:hover {
+  border-color: #c66b64;
+  color: #c66b64;
+  background: #fff7f6;
+}
+
+.edit-button:disabled,
+.delete-button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -992,6 +1073,11 @@ onMounted(loadTasks);
 
   .task-side {
     min-width: 75px;
+  }
+
+  .task-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 }
 </style>
