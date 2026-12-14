@@ -86,7 +86,7 @@ import PriorityChart from "../components/dashboard/PriorityChart.vue";
 import CategoryChart from "../components/dashboard/CategoryChart.vue";
 import DueSoonList from "../components/dashboard/DueSoonList.vue";
 
-import TaskDetail from "../components/TaskDetail.vue";
+import TaskDetail from "../components/task/TaskDetail.vue";
 
 import { useStatistics } from "../composables/useStatistics";
 

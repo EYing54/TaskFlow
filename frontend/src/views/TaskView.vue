@@ -122,7 +122,7 @@ import BasePagination from "../components/common/BasePagination.vue";
 import ConfirmDialog from "../components/common/ConfirmDialog.vue";
 import BaseSnackbar from "../components/common/BaseSnackbar.vue";
 
-import TaskDetail from "../components/TaskDetail.vue";
+import TaskDetail from "../components/task/TaskDetail.vue";
 
 import { useTasks } from "../composables/useTasks";
 

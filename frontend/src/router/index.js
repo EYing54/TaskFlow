@@ -1,10 +1,10 @@
 import { createRouter, createWebHistory } from "vue-router";
 
-import Login from "../components/Login.vue";
-import Register from "../components/Register.vue";
+import LoginView from "../views/LoginView.vue";
+import RegisterView from "../views/RegisterView.vue";
+import TaskView from "../views/TaskView.vue";
 
 import WorkspaceLayout from "../layouts/WorkspaceLayout.vue";
-import TaskView from "../views/TaskView.vue";
 
 import { getCurrentUser } from "../api/user";
 
@@ -13,7 +13,7 @@ const routes = [
   {
     path: "/login",
     name: "Login",
-    component: Login,
+    component: LoginView,
     meta: {
       guestOnly: true,
     },
@@ -23,7 +23,7 @@ const routes = [
   {
     path: "/register",
     name: "Register",
-    component: Register,
+    component: RegisterView,
     meta: {
       guestOnly: true,
     },

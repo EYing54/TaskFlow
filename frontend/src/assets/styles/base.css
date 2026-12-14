@@ -43,11 +43,6 @@ a:focus-visible {
   outline-offset: 3px;
 }
 
-/* 保留现有登录页面样式兼容性 */
-.login-card {
-  color: #1f2937;
-}
-
 /* 尊重系统减少动态效果的设置 */
 @media (prefers-reduced-motion: reduce) {
   :root {

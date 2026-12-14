@@ -119,15 +119,15 @@
 <script setup>
 import { ref, watch, onBeforeUnmount } from "vue";
 
-import BaseDialog from "./common/BaseDialog.vue";
+import BaseDialog from "../common/BaseDialog.vue";
 
-import { getTaskDetail } from "../api/task";
+import { getTaskDetail } from "../../api/task";
 
 import {
   TASK_STATUS_LABELS,
   TASK_PRIORITY_LABELS,
   TASK_SOURCE_LABELS,
-} from "../constants/task";
+} from "../../constants/task";
 
 const props = defineProps({
   taskId: {

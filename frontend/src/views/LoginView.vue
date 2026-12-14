@@ -136,4 +136,4 @@ const login = async () => {
 };
 </script>
 
-<style scoped src="../assets/auth.css"></style>
+<style scoped src="../assets/styles/auth.css"></style>

@@ -24,8 +24,8 @@
 import { ref, watch } from "vue";
 import { useRoute } from "vue-router";
 
-import WorkspaceNavigation from "../components/WorkspaceNavigation.vue";
-import UserMenu from "../components/UserMenu.vue";
+import WorkspaceNavigation from "../components/layout/WorkspaceNavigation.vue";
+import UserMenu from "../components/layout/UserMenu.vue";
 
 const route = useRoute();
 

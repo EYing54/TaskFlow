@@ -44,7 +44,7 @@
 import { ref, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
 
-import { getCurrentUser, userLogout } from "../api/user";
+import { getCurrentUser, userLogout } from "../../api/user";
 
 const router = useRouter();
 
