@@ -12,6 +12,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.cors.CorsUtils;
 import org.springframework.web.servlet.HandlerInterceptor;
 
+import com.taskflow.backend.constants.AuthConstants;
+
 @Component
 public class SessionAuthInterceptor implements HandlerInterceptor {
 
@@ -24,16 +26,14 @@ public class SessionAuthInterceptor implements HandlerInterceptor {
             HttpServletResponse response,
             Object handler) throws Exception {
 
-        // 放行跨域预检请求
         if (CorsUtils.isPreFlightRequest(request)) {
             return true;
         }
 
         HttpSession session = request.getSession(false);
 
-        // 校验登录状态
         if (session == null
-                || !(session.getAttribute("userId") instanceof Long userId)) {
+                || !(session.getAttribute(AuthConstants.USER_ID) instanceof Long userId)) {
 
             response.setStatus(HttpStatus.UNAUTHORIZED.value());
 
@@ -48,8 +48,7 @@ public class SessionAuthInterceptor implements HandlerInterceptor {
             return false;
         }
 
-        // 保存当前请求所属的用户ID
-        request.setAttribute("userId", userId);
+        request.setAttribute(AuthConstants.USER_ID, userId);
 
         return true;
     }

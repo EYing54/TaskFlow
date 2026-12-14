@@ -17,6 +17,7 @@ import com.taskflow.backend.dto.TaskPageResponse;
 import com.taskflow.backend.dto.UpdateTaskRequest;
 import com.taskflow.backend.entity.Task;
 import com.taskflow.backend.mapper.TaskMapper;
+import com.taskflow.backend.constants.TaskConstants;
 
 @Service
 public class TaskService {
@@ -111,10 +112,10 @@ public class TaskService {
 
         Map<String, Long> counts = new LinkedHashMap<>();
 
-        counts.put("all", 0L);
-        counts.put("0", 0L);
-        counts.put("1", 0L);
-        counts.put("2", 0L);
+        counts.put(TaskConstants.COUNT_ALL, 0L);
+        counts.put(String.valueOf(TaskConstants.STATUS_TODO), 0L);
+        counts.put(String.valueOf(TaskConstants.STATUS_IN_PROGRESS), 0L);
+        counts.put(String.valueOf(TaskConstants.STATUS_DONE), 0L);
 
         List<Map<String, Object>> rows = taskMapper.countByStatus(userId);
 
@@ -132,13 +133,13 @@ public class TaskService {
 
                 int status = number.intValue();
 
-                if (status >= 0 && status <= 2) {
+                if (status >= TaskConstants.STATUS_TODO && status <= TaskConstants.STATUS_DONE) {
                     counts.put(String.valueOf(status), count);
                 }
             }
         }
 
-        counts.put("all", total);
+        counts.put(TaskConstants.COUNT_ALL, total);
 
         return counts;
     }
@@ -168,17 +169,17 @@ public class TaskService {
         task.setDescription(request.description());
 
         task.setPriority(
-                request.priority() == null ? 2 : request.priority());
+                request.priority() == null ? TaskConstants.PRIORITY_MEDIUM : request.priority());
 
-        task.setStatus(0);
+        task.setStatus(TaskConstants.STATUS_TODO);
 
         task.setCategory(
                 request.category() == null || request.category().isBlank()
-                        ? "学习"
+                        ? TaskConstants.DEFAULT_CATEGORY
                         : request.category().trim());
 
         task.setDueDate(request.dueDate());
-        task.setSource(1);
+        task.setSource(TaskConstants.SOURCE_MANUAL);
 
         taskMapper.insert(task);
 

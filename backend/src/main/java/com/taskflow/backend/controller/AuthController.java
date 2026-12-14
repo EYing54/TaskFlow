@@ -9,7 +9,7 @@ import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -20,12 +20,9 @@ import com.taskflow.backend.dto.MessageResponse;
 import com.taskflow.backend.dto.RegisterRequest;
 import com.taskflow.backend.entity.User;
 import com.taskflow.backend.service.UserService;
+import com.taskflow.backend.constants.AuthConstants;
 
 @RestController
-@CrossOrigin(origins = {
-                "http://localhost:5173",
-                "http://127.0.0.1:5173"
-}, allowCredentials = "true")
 public class AuthController {
 
         private final UserService userService;
@@ -87,7 +84,7 @@ public class AuthController {
 
                 httpRequest.changeSessionId();
 
-                session.setAttribute("userId", user.getId());
+                session.setAttribute(AuthConstants.USER_ID, user.getId());
 
                 return ResponseEntity.ok(
                                 new MessageResponse("登录成功"));
@@ -103,7 +100,7 @@ public class AuthController {
                 HttpSession session = httpRequest.getSession(false);
 
                 if (session == null
-                                || !(session.getAttribute("userId") instanceof Long userId)) {
+                                || !(session.getAttribute(AuthConstants.USER_ID) instanceof Long userId)) {
 
                         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                                         .body(new MessageResponse("未登录"));

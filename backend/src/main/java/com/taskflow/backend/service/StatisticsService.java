@@ -15,6 +15,7 @@ import com.taskflow.backend.dto.StatisticsResponse.CategoryCount;
 import com.taskflow.backend.dto.StatisticsResponse.PriorityCount;
 import com.taskflow.backend.entity.Task;
 import com.taskflow.backend.mapper.TaskMapper;
+import com.taskflow.backend.constants.TaskConstants;
 
 @Service
 public class StatisticsService {
@@ -38,10 +39,10 @@ public class StatisticsService {
 
         Map<String, Long> counts = taskService.getTaskCounts(userId);
 
-        long total = counts.get("all");
-        long todo = counts.get("0");
-        long inProgress = counts.get("1");
-        long done = counts.get("2");
+        long total = counts.get(TaskConstants.COUNT_ALL);
+        long todo = counts.get(String.valueOf(TaskConstants.STATUS_TODO));
+        long inProgress = counts.get(String.valueOf(TaskConstants.STATUS_IN_PROGRESS));
+        long done = counts.get(String.valueOf(TaskConstants.STATUS_DONE));
 
         // 计算任务完成率，保留一位小数
         double rate = total == 0
@@ -83,7 +84,7 @@ public class StatisticsService {
         }
 
         // 保证高、中、低三个优先级始终存在
-        return IntStream.rangeClosed(1, 3)
+        return IntStream.rangeClosed(TaskConstants.PRIORITY_HIGH, TaskConstants.PRIORITY_LOW)
                 .mapToObj(priority -> new PriorityCount(
                         priority,
                         counts.getOrDefault(priority, 0L)))
@@ -109,17 +110,17 @@ public class StatisticsService {
     private List<Task> getDueSoonTasks(Long userId) {
 
         LocalDate today = LocalDate.now();
-        LocalDate endDate = today.plusDays(7);
+        LocalDate endDate = today.plusDays(TaskConstants.DUE_SOON_DAYS);
 
         LambdaQueryWrapper<Task> query = new LambdaQueryWrapper<>();
 
         query.eq(Task::getUserId, userId)
-                .ne(Task::getStatus, 2)
+                .ne(Task::getStatus, TaskConstants.STATUS_DONE)
                 .isNotNull(Task::getDueDate)
                 .between(Task::getDueDate, today, endDate)
                 .orderByAsc(Task::getDueDate)
                 .orderByAsc(Task::getId)
-                .last("LIMIT 5");
+                .last("LIMIT " + TaskConstants.DUE_SOON_LIMIT);
 
         return taskMapper.selectList(query);
     }
