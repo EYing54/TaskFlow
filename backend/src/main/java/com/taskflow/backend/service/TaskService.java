@@ -31,6 +31,7 @@ public class TaskService {
      * 查询用户的全部任务
      */
     public List<Task> getTasksByUserId(Long userId) {
+
         LambdaQueryWrapper<Task> query = new LambdaQueryWrapper<>();
 
         query.eq(Task::getUserId, userId)
@@ -60,6 +61,7 @@ public class TaskService {
 
         // 搜索任务标题和描述
         if (keyword != null && !keyword.isBlank()) {
+
             String search = keyword.trim();
 
             query.and(condition -> condition
@@ -106,39 +108,46 @@ public class TaskService {
      * 统计用户的全部任务及各状态任务数量
      */
     public Map<String, Long> getTaskCounts(Long userId) {
+
         Map<String, Long> counts = new LinkedHashMap<>();
 
-        LambdaQueryWrapper<Task> query = new LambdaQueryWrapper<>();
+        counts.put("all", 0L);
+        counts.put("0", 0L);
+        counts.put("1", 0L);
+        counts.put("2", 0L);
 
-        query.eq(Task::getUserId, userId);
+        List<Map<String, Object>> rows = taskMapper.countByStatus(userId);
 
-        counts.put("all", taskMapper.selectCount(query));
-        counts.put("0", countTasksByStatus(userId, 0));
-        counts.put("1", countTasksByStatus(userId, 1));
-        counts.put("2", countTasksByStatus(userId, 2));
+        long total = 0;
+
+        for (Map<String, Object> row : rows) {
+
+            long count = ((Number) row.get("cnt")).longValue();
+
+            total += count;
+
+            Object statusValue = row.get("status");
+
+            if (statusValue instanceof Number number) {
+
+                int status = number.intValue();
+
+                if (status >= 0 && status <= 2) {
+                    counts.put(String.valueOf(status), count);
+                }
+            }
+        }
+
+        counts.put("all", total);
 
         return counts;
-    }
-
-    /**
-     * 统计指定状态的任务数量
-     */
-    private long countTasksByStatus(
-            Long userId,
-            Integer status) {
-
-        LambdaQueryWrapper<Task> query = new LambdaQueryWrapper<>();
-
-        query.eq(Task::getUserId, userId)
-                .eq(Task::getStatus, status);
-
-        return taskMapper.selectCount(query);
     }
 
     /**
      * 查询指定用户的任务详情
      */
     public Task getTaskById(Long userId, Long taskId) {
+
         LambdaQueryWrapper<Task> query = new LambdaQueryWrapper<>();
 
         query.eq(Task::getId, taskId)
@@ -151,6 +160,7 @@ public class TaskService {
      * 创建任务
      */
     public Task createTask(Long userId, CreateTaskRequest request) {
+
         Task task = new Task();
 
         task.setUserId(userId);
@@ -239,6 +249,7 @@ public class TaskService {
      * 删除指定用户的任务
      */
     public boolean deleteTask(Long userId, Long taskId) {
+
         LambdaQueryWrapper<Task> query = new LambdaQueryWrapper<>();
 
         query.eq(Task::getId, taskId)
