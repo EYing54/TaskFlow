@@ -11,26 +11,43 @@ const routes = [
     path: "/",
     redirect: "/tasks",
   },
+
   {
     path: "/login",
     name: "Login",
     component: Login,
+
     meta: {
       guestOnly: true,
     },
   },
+
   {
     path: "/register",
     name: "Register",
     component: Register,
+
     meta: {
       guestOnly: true,
     },
   },
+
   {
     path: "/tasks",
     name: "Tasks",
     component: TaskView,
+
+    meta: {
+      requiresAuth: true,
+    },
+  },
+
+  {
+    path: "/dashboard",
+    name: "Dashboard",
+
+    component: () => import("../views/DashboardView.vue"),
+
     meta: {
       requiresAuth: true,
     },
@@ -59,11 +76,15 @@ router.beforeEach(async (to) => {
   }
 
   if (to.meta.requiresAuth && !isAuthenticated) {
-    return { name: "Login" };
+    return {
+      name: "Login",
+    };
   }
 
   if (to.meta.guestOnly && isAuthenticated) {
-    return { name: "Tasks" };
+    return {
+      name: "Tasks",
+    };
   }
 
   return true;

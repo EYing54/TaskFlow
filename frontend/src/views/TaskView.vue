@@ -2,8 +2,10 @@
   <div class="workspace">
     <!-- 左侧导航栏 -->
     <aside class="sidebar">
+      <WorkspaceNavigation />
+
       <div class="nav-group">
-        <p class="nav-heading">任务</p>
+        <p class="nav-heading">任务筛选</p>
 
         <button
           v-for="item in navigation"
@@ -15,7 +17,10 @@
           @click="changeStatus(item.value)"
         >
           <span>{{ item.label }}</span>
-          <span class="nav-count">{{ getCount(item.value) }}</span>
+
+          <span class="nav-count">
+            {{ getCount(item.value) }}
+          </span>
         </button>
       </div>
 
@@ -396,6 +401,7 @@ import * as taskApi from "../api/task";
 
 import UserMenu from "../components/UserMenu.vue";
 import TaskDetail from "../components/TaskDetail.vue";
+import WorkspaceNavigation from "../components/WorkspaceNavigation.vue";
 
 // 任务列表状态
 const tasks = ref([]);
@@ -941,13 +947,18 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 24px;
+
   width: 236px;
   height: 100%;
   box-sizing: border-box;
   flex-shrink: 0;
-  padding: 32px 14px;
-  background: #f7f7f5;
-  border-right: 1px solid #eaeae7;
+
+  padding: 24px 14px;
+
+  background: var(--md-sys-color-surface-container-low);
+
+  border-right: 1px solid var(--md-sys-color-outline-variant);
+
   overflow-y: auto;
 }
 
