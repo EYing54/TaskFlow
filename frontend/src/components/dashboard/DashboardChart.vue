@@ -56,7 +56,7 @@ const initializeChart = () => {
 
   chart.setOption(props.option);
 
-  // 监听容器尺寸变化
+  // 监听图表容器尺寸变化
   resizeObserver = new ResizeObserver(() => {
     chart?.resize();
   });
@@ -64,7 +64,7 @@ const initializeChart = () => {
   resizeObserver.observe(chartContainer.value);
 };
 
-// 数据变化时更新图表
+// 更新图表配置
 watch(
   () => props.option,
   (option) => {
@@ -74,10 +74,10 @@ watch(
   },
 );
 
-// 容器挂载后初始化
+// 初始化图表
 onMounted(initializeChart);
 
-// 组件销毁前释放资源
+// 释放图表资源
 onBeforeUnmount(() => {
   resizeObserver?.disconnect();
 
