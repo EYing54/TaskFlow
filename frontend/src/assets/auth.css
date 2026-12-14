@@ -1,94 +1,118 @@
+/* 认证页面布局 */
 .auth-container {
-  min-height: 100vh;
   display: flex;
   justify-content: center;
   align-items: center;
-  background: #f7f7f5;
+
+  min-height: 100vh;
+  min-height: 100dvh;
+
+  padding: var(--app-spacing-6);
+
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
 }
 
+/* 认证表单容器 */
 .auth-card {
-  width: 340px;
-  max-width: calc(100% - 48px);
-  box-sizing: border-box;
-  padding: 32px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  border: 1px solid #e5e5e5;
-  border-radius: 12px;
-  background: #fff;
+  gap: var(--app-spacing-6);
+
+  width: 440px;
+  max-width: 100%;
+
+  padding: 40px;
+
+  border: 1px solid
+    var(--md-sys-color-outline-variant);
+
+  border-radius: var(--md-sys-shape-corner-extra-large);
+
+  background: var(--md-sys-color-surface-container-lowest);
 }
 
-.auth-card h2 {
+/* 页面标题 */
+.auth-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-spacing-2);
+}
+
+.auth-title {
   margin: 0;
-  text-align: center;
-  font-size: 26px;
-  color: #303030;
 }
 
 .auth-subtitle {
-  margin: 0 0 12px;
-  text-align: center;
-  color: #999;
-  font-size: 14px;
+  margin: 0;
+
+  color: var(--md-sys-color-on-surface-variant);
 }
 
-.auth-card input {
+/* 表单字段 */
+.auth-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-spacing-5);
+}
+
+/* 提交按钮 */
+.auth-submit {
   width: 100%;
-  box-sizing: border-box;
-  padding: 12px;
-  border: 1px solid #ddd;
-  border-radius: 6px;
-  outline: none;
-  font-size: 14px;
+
+  margin-top: var(--app-spacing-1);
 }
 
-.auth-card input:focus {
-  border-color: #397c65;
-}
-
-.auth-card button {
-  padding: 12px;
-  border: none;
-  border-radius: 6px;
-  background: #397c65;
-  color: #fff;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.auth-card button:hover {
-  background: #306b57;
-}
-
-.auth-card button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
+/* 操作提示 */
 .auth-message {
   margin: 0;
-  text-align: center;
-  color: #c66b64;
-  font-size: 13px;
+  padding: var(--app-spacing-4);
+
+  border-radius: var(--md-sys-shape-corner-medium);
+
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+
+  overflow-wrap: anywhere;
 }
 
+/* 注册成功提示 */
 .auth-message.success {
-  color: #397c65;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
 }
 
-.auth-link {
-  margin: 4px 0 0;
-  text-align: center;
-  color: #999;
-  font-size: 13px;
+/* 页面切换区域 */
+.auth-switch {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+
+  gap: var(--app-spacing-1);
+
+  color: var(--md-sys-color-on-surface-variant);
 }
 
-.auth-link a {
-  color: #397c65;
-  text-decoration: none;
+/* 加载进度条 */
+.auth-progress {
+  display: block;
+
+  width: 100%;
+  height: 4px;
+
+  border: none;
+
+  accent-color: var(--md-sys-color-primary);
 }
 
-.auth-link a:hover {
-  text-decoration: underline;
+/* 紧凑宽度布局 */
+@media (max-width: 480px) {
+  .auth-container {
+    padding: var(--app-spacing-4);
+  }
+
+  .auth-card {
+    padding: var(--app-spacing-6);
+  }
 }

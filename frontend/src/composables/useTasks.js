@@ -55,6 +55,25 @@ export function useTasks() {
   const editingTaskId = ref(null);
   const originalDueDate = ref("");
 
+  // 操作反馈
+  const notification = ref(null);
+
+  // 显示操作成功提示
+  const notify = (message) => {
+    if (disposed) {
+      return;
+    }
+
+    notification.value = {
+      message,
+    };
+  };
+
+  // 关闭操作提示
+  const dismissNotification = () => {
+    notification.value = null;
+  };
+
   // 是否正在执行修改操作
   const isMutating = computed(
     () =>
@@ -154,6 +173,7 @@ export function useTasks() {
   const clearSearchTimer = () => {
     if (searchTimer !== null) {
       clearTimeout(searchTimer);
+
       searchTimer = null;
     }
   };
@@ -186,6 +206,7 @@ export function useTasks() {
         // 删除最后一页任务后的页码回退
         if (currentPage.value > lastPage) {
           currentPage.value = lastPage;
+
           continue;
         }
 
@@ -336,6 +357,7 @@ export function useTasks() {
 
     if (showCreate.value) {
       closeTaskForm();
+
       return;
     }
 
@@ -375,16 +397,20 @@ export function useTasks() {
 
   // 新建或编辑任务
   const saveTask = async () => {
-    if (taskBusy.value) {
+    if (disposed || taskBusy.value) {
       return;
     }
 
     createError.value = "";
+    updateError.value = "";
 
     if (!newTask.value.title.trim()) {
       createError.value = "任务标题不能为空";
+
       return;
     }
+
+    const isCreating = editingTaskId.value === null;
 
     const payload = {
       title: newTask.value.title.trim(),
@@ -399,7 +425,7 @@ export function useTasks() {
     savingTask.value = true;
 
     try {
-      if (editingTaskId.value === null) {
+      if (isCreating) {
         await taskApi.createTask(payload);
 
         currentPage.value = 1;
@@ -410,6 +436,8 @@ export function useTasks() {
       closeTaskForm();
 
       await loadTasks();
+
+      notify(isCreating ? "任务已创建" : "任务修改已保存");
     } catch (error) {
       createError.value = error.response?.data?.message || "保存任务失败";
     } finally {
@@ -419,7 +447,7 @@ export function useTasks() {
 
   // 修改任务状态
   const updateTaskStatus = async (taskId, status) => {
-    if (taskBusy.value) {
+    if (disposed || taskBusy.value) {
       return;
     }
 
@@ -436,6 +464,8 @@ export function useTasks() {
       await taskApi.updateTaskStatus(taskId, status);
 
       await loadTasks();
+
+      notify("任务状态已更新");
     } catch (error) {
       updateError.value = error.response?.data?.message || "任务状态修改失败";
 
@@ -445,17 +475,9 @@ export function useTasks() {
     }
   };
 
-  // 删除任务
+  // 执行删除任务
   const deleteTask = async (task) => {
-    if (taskBusy.value) {
-      return;
-    }
-
-    const confirmed = window.confirm(
-      `确定删除任务“${task.title}”吗？删除后无法恢复。`,
-    );
-
-    if (!confirmed) {
+    if (disposed || taskBusy.value || !task) {
       return;
     }
 
@@ -470,6 +492,8 @@ export function useTasks() {
       }
 
       await loadTasks();
+
+      notify("任务已删除");
     } catch (error) {
       updateError.value = error.response?.data?.message || "任务删除失败";
     } finally {
@@ -512,6 +536,9 @@ export function useTasks() {
     isMutating,
     deletingTaskId,
     updateError,
+
+    notification,
+    dismissNotification,
 
     detailTaskId,
 

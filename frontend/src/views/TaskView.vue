@@ -66,7 +66,7 @@
         :deleting-task-id="deletingTaskId"
         @detail="openDetail"
         @edit="openEdit"
-        @delete="deleteTask"
+        @delete="requestDelete"
         @retry="loadTasks"
         @status-change="updateTaskStatus"
       />
@@ -92,16 +92,36 @@
       :task-id="detailTaskId"
       @close="closeDetail"
     />
+
+    <!-- 删除确认弹窗 -->
+    <ConfirmDialog
+      v-if="pendingDeleteTask"
+      title="删除任务"
+      :message="deleteMessage"
+      confirm-text="删除"
+      cancel-text="取消"
+      danger
+      @confirm="confirmDelete"
+      @cancel="cancelDelete"
+    />
+
+    <!-- 操作反馈 -->
+    <BaseSnackbar :notification="notification" @close="dismissNotification" />
   </div>
 </template>
 
 <script setup>
+import { ref, computed } from "vue";
+
 import TaskSidebar from "../components/task/TaskSidebar.vue";
 import TaskToolbar from "../components/task/TaskToolbar.vue";
 import TaskForm from "../components/task/TaskForm.vue";
 import TaskList from "../components/task/TaskList.vue";
 
 import BasePagination from "../components/common/BasePagination.vue";
+import ConfirmDialog from "../components/common/ConfirmDialog.vue";
+import BaseSnackbar from "../components/common/BaseSnackbar.vue";
+
 import TaskDetail from "../components/TaskDetail.vue";
 
 import { useTasks } from "../composables/useTasks";
@@ -129,6 +149,9 @@ const {
   isMutating,
   deletingTaskId,
   updateError,
+
+  notification,
+  dismissNotification,
 
   detailTaskId,
 
@@ -159,6 +182,45 @@ const {
   updateTaskStatus,
   deleteTask,
 } = useTasks();
+
+// 等待确认删除的任务
+const pendingDeleteTask = ref(null);
+
+// 删除确认提示
+const deleteMessage = computed(() => {
+  if (!pendingDeleteTask.value) {
+    return "";
+  }
+
+  return `确定删除任务“${pendingDeleteTask.value.title}”吗？\n删除后无法恢复。`;
+});
+
+// 请求删除任务
+const requestDelete = (task) => {
+  if (taskBusy.value || pendingDeleteTask.value) {
+    return;
+  }
+
+  pendingDeleteTask.value = task;
+};
+
+// 取消删除
+const cancelDelete = () => {
+  pendingDeleteTask.value = null;
+};
+
+// 确认删除
+const confirmDelete = async () => {
+  const task = pendingDeleteTask.value;
+
+  pendingDeleteTask.value = null;
+
+  if (!task) {
+    return;
+  }
+
+  await deleteTask(task);
+};
 </script>
 
 <style scoped>
@@ -171,6 +233,7 @@ const {
 
 .content-inner {
   max-width: 1080px;
+
   margin: 0 auto;
   padding: 48px 48px 80px;
 }
