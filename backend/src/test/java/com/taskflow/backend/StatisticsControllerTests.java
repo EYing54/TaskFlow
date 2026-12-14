@@ -45,6 +45,8 @@ class StatisticsControllerTests {
 
         mockMvc = MockMvcBuilders
                 .webAppContextSetup(webApplicationContext)
+                .defaultRequest(get("/")
+                        .header("X-TaskFlow-Request", "1"))
                 .build();
     }
 

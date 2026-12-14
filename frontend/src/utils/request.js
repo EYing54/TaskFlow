@@ -1,9 +1,15 @@
 import axios from "axios";
 
 const request = axios.create({
-  baseURL: "http://localhost:8080",
+  baseURL: import.meta.env.VITE_API_BASE_URL || "/backend",
+
   timeout: 5000,
+
   withCredentials: true,
+
+  headers: {
+    "X-TaskFlow-Request": "1",
+  },
 });
 
 export default request;
