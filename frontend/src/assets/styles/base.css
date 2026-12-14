@@ -1,0 +1,58 @@
+:root {
+  font-family: var(--md-sys-typescale-font-family);
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+
+  min-width: 320px;
+
+  background: var(--md-sys-color-surface);
+}
+
+#app {
+  width: 100%;
+
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* 表单控件继承全局字体 */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+/* 键盘焦点状态 */
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 3px;
+}
+
+/* 保留现有登录页面样式兼容性 */
+.login-card {
+  color: #1f2937;
+}
+
+/* 尊重系统减少动态效果的设置 */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --app-motion-duration-short: 0ms;
+    --app-motion-duration-medium: 0ms;
+    --app-motion-duration-long: 0ms;
+  }
+}
