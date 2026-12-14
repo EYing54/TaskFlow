@@ -1,18 +1,16 @@
 package com.taskflow.backend.interceptor;
 
-import java.nio.charset.StandardCharsets;
-
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.cors.CorsUtils;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import com.taskflow.backend.constants.AuthConstants;
+import com.taskflow.backend.exception.BusinessException;
 
 @Component
 public class SessionAuthInterceptor implements HandlerInterceptor {
@@ -22,33 +20,30 @@ public class SessionAuthInterceptor implements HandlerInterceptor {
      */
     @Override
     public boolean preHandle(
+
             HttpServletRequest request,
             HttpServletResponse response,
-            Object handler) throws Exception {
+            Object handler) {
 
         if (CorsUtils.isPreFlightRequest(request)) {
+
             return true;
         }
 
         HttpSession session = request.getSession(false);
 
         if (session == null
-                || !(session.getAttribute(AuthConstants.USER_ID) instanceof Long userId)) {
+                || !(session.getAttribute(
+                        AuthConstants.USER_ID) instanceof Long userId)) {
 
-            response.setStatus(HttpStatus.UNAUTHORIZED.value());
-
-            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-
-            response.setCharacterEncoding(
-                    StandardCharsets.UTF_8.name());
-
-            response.getWriter().write(
-                    "{\"message\":\"请先登录\"}");
-
-            return false;
+            throw new BusinessException(
+                    HttpStatus.UNAUTHORIZED,
+                    "请先登录");
         }
 
-        request.setAttribute(AuthConstants.USER_ID, userId);
+        request.setAttribute(
+                AuthConstants.USER_ID,
+                userId);
 
         return true;
     }

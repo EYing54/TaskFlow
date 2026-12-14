@@ -12,6 +12,7 @@ import com.taskflow.backend.dto.UpdateTaskRequest;
 import com.taskflow.backend.entity.Task;
 import com.taskflow.backend.mapper.TaskMapper;
 import com.taskflow.backend.service.TaskService;
+import com.taskflow.backend.exception.BusinessException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -124,9 +125,16 @@ class TaskflowBackendApplicationTests {
 				task.getCategory(),
 				overdueDate);
 
-		assertThrows(
-				IllegalArgumentException.class,
-				() -> taskService.updateTask(1L, task.getId(), request));
+		BusinessException exception = assertThrows(
+				BusinessException.class,
+				() -> taskService.updateTask(
+						1L,
+						task.getId(),
+						request));
+
+		assertEquals(
+				"截止日期不能早于今天",
+				exception.getMessage());
 	}
 
 	/**

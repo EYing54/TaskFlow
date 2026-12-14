@@ -1,5 +1,7 @@
 package com.taskflow.backend.controller;
 
+import java.util.List;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -7,7 +9,6 @@ import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -20,14 +21,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.taskflow.backend.constants.AuthConstants;
+import com.taskflow.backend.constants.TaskConstants;
 import com.taskflow.backend.dto.CreateTaskRequest;
 import com.taskflow.backend.dto.MessageResponse;
+import com.taskflow.backend.dto.TaskPageResponse;
+import com.taskflow.backend.dto.TaskResponse;
 import com.taskflow.backend.dto.UpdateTaskRequest;
 import com.taskflow.backend.dto.UpdateTaskStatusRequest;
 import com.taskflow.backend.entity.Task;
+import com.taskflow.backend.exception.BusinessException;
 import com.taskflow.backend.service.TaskService;
-import com.taskflow.backend.constants.AuthConstants;
-import com.taskflow.backend.constants.TaskConstants;
 
 @RestController
 @RequestMapping("/api/tasks")
@@ -36,6 +40,7 @@ public class TaskController {
         private final TaskService taskService;
 
         public TaskController(TaskService taskService) {
+
                 this.taskService = taskService;
         }
 
@@ -43,18 +48,22 @@ public class TaskController {
          * 查询全部任务
          */
         @GetMapping
-        public ResponseEntity<?> getTasks(
+        public ResponseEntity<List<TaskResponse>> getTasks(
                         @RequestAttribute(AuthConstants.USER_ID) Long userId) {
 
-                return ResponseEntity.ok(
-                                taskService.getTasksByUserId(userId));
+                List<TaskResponse> tasks = taskService.getTasksByUserId(userId)
+                                .stream()
+                                .map(TaskResponse::from)
+                                .toList();
+
+                return ResponseEntity.ok(tasks);
         }
 
         /**
          * 根据条件分页查询任务
          */
         @GetMapping("/page")
-        public ResponseEntity<?> getTaskPage(
+        public ResponseEntity<TaskPageResponse> getTaskPage(
 
                         @RequestParam(name = "page", defaultValue = "1") @Min(value = 1, message = "页码不能小于1") int page,
 
@@ -85,31 +94,42 @@ public class TaskController {
          * 查询任务详情
          */
         @GetMapping("/{id}")
-        public ResponseEntity<?> getTaskDetail(
+        public ResponseEntity<TaskResponse> getTaskDetail(
+
                         @PathVariable("id") Long taskId,
+
                         @RequestAttribute(AuthConstants.USER_ID) Long userId) {
 
                 Task task = taskService.getTaskById(userId, taskId);
 
                 if (task == null) {
-                        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                                        .body(new MessageResponse(
-                                                        "任务不存在或无权限查看"));
+
+                        throw new BusinessException(
+                                        HttpStatus.NOT_FOUND,
+                                        "任务不存在或无权限查看");
                 }
 
-                return ResponseEntity.ok(task);
+                return ResponseEntity.ok(
+                                TaskResponse.from(task));
         }
 
         /**
          * 创建任务
          */
         @PostMapping
-        public ResponseEntity<Task> createTask(
+        public ResponseEntity<TaskResponse> createTask(
+
                         @Valid @RequestBody CreateTaskRequest taskRequest,
+
                         @RequestAttribute(AuthConstants.USER_ID) Long userId) {
 
-                return ResponseEntity.status(HttpStatus.CREATED)
-                                .body(taskService.createTask(userId, taskRequest));
+                Task task = taskService.createTask(
+                                userId,
+                                taskRequest);
+
+                return ResponseEntity
+                                .status(HttpStatus.CREATED)
+                                .body(TaskResponse.from(task));
         }
 
         /**
@@ -117,27 +137,21 @@ public class TaskController {
          */
         @PutMapping("/{id}")
         public ResponseEntity<MessageResponse> updateTask(
+
                         @PathVariable("id") Long taskId,
+
                         @Valid @RequestBody UpdateTaskRequest taskRequest,
+
                         @RequestAttribute(AuthConstants.USER_ID) Long userId) {
 
-                boolean updated;
+                if (!taskService.updateTask(
+                                userId,
+                                taskId,
+                                taskRequest)) {
 
-                try {
-                        updated = taskService.updateTask(
-                                        userId,
-                                        taskId,
-                                        taskRequest);
-                } catch (IllegalArgumentException exception) {
-                        return ResponseEntity.badRequest()
-                                        .body(new MessageResponse(
-                                                        exception.getMessage()));
-                }
-
-                if (!updated) {
-                        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                                        .body(new MessageResponse(
-                                                        "任务不存在或无权限修改"));
+                        throw new BusinessException(
+                                        HttpStatus.NOT_FOUND,
+                                        "任务不存在或无权限修改");
                 }
 
                 return ResponseEntity.ok(
@@ -149,8 +163,11 @@ public class TaskController {
          */
         @PatchMapping("/{id}/status")
         public ResponseEntity<MessageResponse> updateTaskStatus(
+
                         @PathVariable("id") Long taskId,
+
                         @Valid @RequestBody UpdateTaskStatusRequest taskRequest,
+
                         @RequestAttribute(AuthConstants.USER_ID) Long userId) {
 
                 if (!taskService.updateTaskStatus(
@@ -158,9 +175,9 @@ public class TaskController {
                                 taskId,
                                 taskRequest.status())) {
 
-                        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                                        .body(new MessageResponse(
-                                                        "任务不存在或无权限修改"));
+                        throw new BusinessException(
+                                        HttpStatus.NOT_FOUND,
+                                        "任务不存在或无权限修改");
                 }
 
                 return ResponseEntity.ok(
@@ -172,13 +189,16 @@ public class TaskController {
          */
         @DeleteMapping("/{id}")
         public ResponseEntity<MessageResponse> deleteTask(
+
                         @PathVariable("id") Long taskId,
+
                         @RequestAttribute(AuthConstants.USER_ID) Long userId) {
 
                 if (!taskService.deleteTask(userId, taskId)) {
-                        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                                        .body(new MessageResponse(
-                                                        "任务不存在或无权限删除"));
+
+                        throw new BusinessException(
+                                        HttpStatus.NOT_FOUND,
+                                        "任务不存在或无权限删除");
                 }
 
                 return ResponseEntity.ok(

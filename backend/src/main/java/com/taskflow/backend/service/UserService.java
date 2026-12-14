@@ -7,6 +7,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+
 import com.taskflow.backend.entity.User;
 import com.taskflow.backend.mapper.UserMapper;
 
@@ -14,6 +15,7 @@ import com.taskflow.backend.mapper.UserMapper;
 public class UserService {
 
     private final UserMapper userMapper;
+
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     public UserService(UserMapper userMapper) {
@@ -24,6 +26,7 @@ public class UserService {
      * 根据用户名查询用户
      */
     public User findByUsername(String username) {
+
         LambdaQueryWrapper<User> query = new LambdaQueryWrapper<>();
 
         query.eq(User::getUsername, username);
@@ -35,6 +38,7 @@ public class UserService {
      * 根据用户ID查询用户
      */
     public User findById(Long userId) {
+
         return userMapper.selectById(userId);
     }
 
@@ -57,8 +61,18 @@ public class UserService {
         user.setNickname(nickname);
 
         try {
-            return userMapper.insert(user) > 0;
+
+            int affectedRows = userMapper.insert(user);
+
+            if (affectedRows != 1) {
+                throw new IllegalStateException(
+                        "用户注册失败");
+            }
+
+            return true;
+
         } catch (DuplicateKeyException exception) {
+
             return false;
         }
     }
@@ -66,18 +80,26 @@ public class UserService {
     /**
      * 用户身份验证
      */
-    public User authenticate(String username, String password) {
+    public User authenticate(
+            String username,
+            String password) {
+
+        if (password == null
+                || password.getBytes(StandardCharsets.UTF_8).length > 72) {
+
+            return null;
+        }
+
         User user = findByUsername(username);
 
         if (user == null) {
             return null;
         }
 
-        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            return null;
-        }
+        if (!passwordEncoder.matches(
+                password,
+                user.getPassword())) {
 
-        if (!passwordEncoder.matches(password, user.getPassword())) {
             return null;
         }
 

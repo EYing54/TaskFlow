@@ -10,12 +10,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+
+import com.taskflow.backend.constants.TaskConstants;
 import com.taskflow.backend.dto.StatisticsResponse;
 import com.taskflow.backend.dto.StatisticsResponse.CategoryCount;
 import com.taskflow.backend.dto.StatisticsResponse.PriorityCount;
+import com.taskflow.backend.dto.TaskResponse;
 import com.taskflow.backend.entity.Task;
 import com.taskflow.backend.mapper.TaskMapper;
-import com.taskflow.backend.constants.TaskConstants;
 
 @Service
 public class StatisticsService {
@@ -40,11 +42,18 @@ public class StatisticsService {
         Map<String, Long> counts = taskService.getTaskCounts(userId);
 
         long total = counts.get(TaskConstants.COUNT_ALL);
-        long todo = counts.get(String.valueOf(TaskConstants.STATUS_TODO));
-        long inProgress = counts.get(String.valueOf(TaskConstants.STATUS_IN_PROGRESS));
-        long done = counts.get(String.valueOf(TaskConstants.STATUS_DONE));
 
-        // 计算任务完成率，保留一位小数
+        long todo = counts.get(
+                String.valueOf(TaskConstants.STATUS_TODO));
+
+        long inProgress = counts.get(
+                String.valueOf(
+                        TaskConstants.STATUS_IN_PROGRESS));
+
+        long done = counts.get(
+                String.valueOf(TaskConstants.STATUS_DONE));
+
+        // 完成率保留一位小数
         double rate = total == 0
                 ? 0.0
                 : Math.round(done * 1000.0 / total) / 10.0;
@@ -63,7 +72,8 @@ public class StatisticsService {
     /**
      * 获取任务优先级分布
      */
-    private List<PriorityCount> getPriorityDistribution(Long userId) {
+    private List<PriorityCount> getPriorityDistribution(
+            Long userId) {
 
         List<Map<String, Object>> rows = taskMapper.countByPriority(userId);
 
@@ -83,18 +93,22 @@ public class StatisticsService {
             }
         }
 
-        // 保证高、中、低三个优先级始终存在
-        return IntStream.rangeClosed(TaskConstants.PRIORITY_HIGH, TaskConstants.PRIORITY_LOW)
+        return IntStream.rangeClosed(
+                TaskConstants.PRIORITY_HIGH,
+                TaskConstants.PRIORITY_LOW)
                 .mapToObj(priority -> new PriorityCount(
                         priority,
-                        counts.getOrDefault(priority, 0L)))
+                        counts.getOrDefault(
+                                priority,
+                                0L)))
                 .toList();
     }
 
     /**
      * 获取任务分类分布
      */
-    private List<CategoryCount> getCategoryDistribution(Long userId) {
+    private List<CategoryCount> getCategoryDistribution(
+            Long userId) {
 
         return taskMapper.countByCategory(userId)
                 .stream()
@@ -105,23 +119,36 @@ public class StatisticsService {
     }
 
     /**
-     * 查询未来7天内即将到期的未完成任务
+     * 查询即将到期的未完成任务
      */
-    private List<Task> getDueSoonTasks(Long userId) {
+    private List<TaskResponse> getDueSoonTasks(
+            Long userId) {
 
         LocalDate today = LocalDate.now();
-        LocalDate endDate = today.plusDays(TaskConstants.DUE_SOON_DAYS);
+
+        LocalDate endDate = today.plusDays(
+                TaskConstants.DUE_SOON_DAYS);
 
         LambdaQueryWrapper<Task> query = new LambdaQueryWrapper<>();
 
         query.eq(Task::getUserId, userId)
-                .ne(Task::getStatus, TaskConstants.STATUS_DONE)
+                .ne(
+                        Task::getStatus,
+                        TaskConstants.STATUS_DONE)
                 .isNotNull(Task::getDueDate)
-                .between(Task::getDueDate, today, endDate)
+                .between(
+                        Task::getDueDate,
+                        today,
+                        endDate)
                 .orderByAsc(Task::getDueDate)
                 .orderByAsc(Task::getId)
-                .last("LIMIT " + TaskConstants.DUE_SOON_LIMIT);
+                .last(
+                        "LIMIT "
+                                + TaskConstants.DUE_SOON_LIMIT);
 
-        return taskMapper.selectList(query);
+        return taskMapper.selectList(query)
+                .stream()
+                .map(TaskResponse::from)
+                .toList();
     }
 }

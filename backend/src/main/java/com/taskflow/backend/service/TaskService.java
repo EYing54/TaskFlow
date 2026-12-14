@@ -4,7 +4,9 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,12 +14,14 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
+import com.taskflow.backend.constants.TaskConstants;
 import com.taskflow.backend.dto.CreateTaskRequest;
 import com.taskflow.backend.dto.TaskPageResponse;
+import com.taskflow.backend.dto.TaskResponse;
 import com.taskflow.backend.dto.UpdateTaskRequest;
 import com.taskflow.backend.entity.Task;
+import com.taskflow.backend.exception.BusinessException;
 import com.taskflow.backend.mapper.TaskMapper;
-import com.taskflow.backend.constants.TaskConstants;
 
 @Service
 public class TaskService {
@@ -57,7 +61,6 @@ public class TaskService {
 
         LambdaQueryWrapper<Task> query = new LambdaQueryWrapper<>();
 
-        // 用户归属校验
         query.eq(Task::getUserId, userId);
 
         // 搜索任务标题和描述
@@ -86,7 +89,6 @@ public class TaskService {
             query.eq(Task::getCategory, category.trim());
         }
 
-        // 按创建时间及任务ID倒序排列
         query.orderByDesc(Task::getCreateTime)
                 .orderByDesc(Task::getId);
 
@@ -96,8 +98,13 @@ public class TaskService {
                 pageRequest,
                 query);
 
+        List<TaskResponse> records = result.getRecords()
+                .stream()
+                .map(TaskResponse::from)
+                .toList();
+
         return new TaskPageResponse(
-                result.getRecords(),
+                records,
                 result.getTotal(),
                 result.getCurrent(),
                 result.getSize(),
@@ -106,16 +113,25 @@ public class TaskService {
     }
 
     /**
-     * 统计用户的全部任务及各状态任务数量
+     * 统计用户全部任务及各状态任务数量
      */
     public Map<String, Long> getTaskCounts(Long userId) {
 
         Map<String, Long> counts = new LinkedHashMap<>();
 
         counts.put(TaskConstants.COUNT_ALL, 0L);
-        counts.put(String.valueOf(TaskConstants.STATUS_TODO), 0L);
-        counts.put(String.valueOf(TaskConstants.STATUS_IN_PROGRESS), 0L);
-        counts.put(String.valueOf(TaskConstants.STATUS_DONE), 0L);
+
+        counts.put(
+                String.valueOf(TaskConstants.STATUS_TODO),
+                0L);
+
+        counts.put(
+                String.valueOf(TaskConstants.STATUS_IN_PROGRESS),
+                0L);
+
+        counts.put(
+                String.valueOf(TaskConstants.STATUS_DONE),
+                0L);
 
         List<Map<String, Object>> rows = taskMapper.countByStatus(userId);
 
@@ -133,8 +149,12 @@ public class TaskService {
 
                 int status = number.intValue();
 
-                if (status >= TaskConstants.STATUS_TODO && status <= TaskConstants.STATUS_DONE) {
-                    counts.put(String.valueOf(status), count);
+                if (status >= TaskConstants.STATUS_TODO
+                        && status <= TaskConstants.STATUS_DONE) {
+
+                    counts.put(
+                            String.valueOf(status),
+                            count);
                 }
             }
         }
@@ -158,9 +178,28 @@ public class TaskService {
     }
 
     /**
+     * 查询并锁定需要修改的任务
+     */
+    private Task getTaskForUpdate(
+            Long userId,
+            Long taskId) {
+
+        LambdaQueryWrapper<Task> query = new LambdaQueryWrapper<>();
+
+        query.eq(Task::getId, taskId)
+                .eq(Task::getUserId, userId)
+                .last("FOR UPDATE");
+
+        return taskMapper.selectOne(query);
+    }
+
+    /**
      * 创建任务
      */
-    public Task createTask(Long userId, CreateTaskRequest request) {
+    @Transactional
+    public Task createTask(
+            Long userId,
+            CreateTaskRequest request) {
 
         Task task = new Task();
 
@@ -169,62 +208,115 @@ public class TaskService {
         task.setDescription(request.description());
 
         task.setPriority(
-                request.priority() == null ? TaskConstants.PRIORITY_MEDIUM : request.priority());
+                request.priority() == null
+                        ? TaskConstants.PRIORITY_MEDIUM
+                        : request.priority());
 
         task.setStatus(TaskConstants.STATUS_TODO);
 
         task.setCategory(
-                request.category() == null || request.category().isBlank()
-                        ? TaskConstants.DEFAULT_CATEGORY
-                        : request.category().trim());
+                request.category() == null
+                        || request.category().isBlank()
+                                ? TaskConstants.DEFAULT_CATEGORY
+                                : request.category().trim());
 
         task.setDueDate(request.dueDate());
         task.setSource(TaskConstants.SOURCE_MANUAL);
 
-        taskMapper.insert(task);
+        // 检查数据库插入结果
+        int affectedRows = taskMapper.insert(task);
 
-        return task;
+        if (affectedRows != 1 || task.getId() == null) {
+            throw new IllegalStateException("任务创建失败");
+        }
+
+        // 获取数据库生成的完整任务信息
+        Task createdTask = getTaskById(
+                userId,
+                task.getId());
+
+        if (createdTask == null) {
+            throw new IllegalStateException(
+                    "无法查询已创建的任务");
+        }
+
+        return createdTask;
     }
 
     /**
      * 编辑任务
      */
+    @Transactional
     public boolean updateTask(
             Long userId,
             Long taskId,
             UpdateTaskRequest request) {
 
-        Task task = getTaskById(userId, taskId);
+        Task task = getTaskForUpdate(userId, taskId);
 
         if (task == null) {
             return false;
         }
 
-        // 检查截止日期是否为新设置的过去日期
+        // 禁止设置新的过去日期
         if (request.dueDate() != null
                 && request.dueDate().isBefore(LocalDate.now())
                 && !request.dueDate().equals(task.getDueDate())) {
 
-            throw new IllegalArgumentException("截止日期不能早于今天");
+            throw new BusinessException(
+                    HttpStatus.BAD_REQUEST,
+                    "截止日期不能早于今天");
+        }
+
+        String title = request.title().trim();
+
+        String description = request.description();
+
+        Integer priority = request.priority() == null
+                ? task.getPriority()
+                : request.priority();
+
+        String category = request.category() == null
+                || request.category().isBlank()
+                        ? task.getCategory()
+                        : request.category().trim();
+
+        LocalDate dueDate = request.dueDate();
+
+        // 内容没有变化时直接返回成功
+        boolean unchanged = Objects.equals(task.getTitle(), title)
+                && Objects.equals(
+                        task.getDescription(),
+                        description)
+                && Objects.equals(
+                        task.getPriority(),
+                        priority)
+                && Objects.equals(
+                        task.getCategory(),
+                        category)
+                && Objects.equals(
+                        task.getDueDate(),
+                        dueDate);
+
+        if (unchanged) {
+            return true;
         }
 
         LambdaUpdateWrapper<Task> update = new LambdaUpdateWrapper<>();
 
         update.eq(Task::getId, taskId)
                 .eq(Task::getUserId, userId)
-                .set(Task::getTitle, request.title().trim())
-                .set(Task::getDescription, request.description())
-                .set(Task::getPriority,
-                        request.priority() == null
-                                ? task.getPriority()
-                                : request.priority())
-                .set(Task::getCategory,
-                        request.category() == null || request.category().isBlank()
-                                ? task.getCategory()
-                                : request.category().trim())
-                .set(Task::getDueDate, request.dueDate());
+                .set(Task::getTitle, title)
+                .set(Task::getDescription, description)
+                .set(Task::getPriority, priority)
+                .set(Task::getCategory, category)
+                .set(Task::getDueDate, dueDate);
 
-        taskMapper.update(null, update);
+        int affectedRows = taskMapper.update(null, update);
+
+        if (affectedRows != 1) {
+            throw new IllegalStateException("任务更新失败");
+        }
 
         return true;
     }
@@ -232,10 +324,22 @@ public class TaskService {
     /**
      * 修改任务状态
      */
+    @Transactional
     public boolean updateTaskStatus(
             Long userId,
             Long taskId,
             Integer status) {
+
+        Task task = getTaskForUpdate(userId, taskId);
+
+        if (task == null) {
+            return false;
+        }
+
+        // 相同状态不需要重复写入数据库
+        if (Objects.equals(task.getStatus(), status)) {
+            return true;
+        }
 
         LambdaUpdateWrapper<Task> update = new LambdaUpdateWrapper<>();
 
@@ -243,7 +347,12 @@ public class TaskService {
                 .eq(Task::getUserId, userId)
                 .set(Task::getStatus, status);
 
-        return taskMapper.update(null, update) > 0;
+        if (taskMapper.update(null, update) != 1) {
+            throw new IllegalStateException(
+                    "任务状态更新失败");
+        }
+
+        return true;
     }
 
     /**
