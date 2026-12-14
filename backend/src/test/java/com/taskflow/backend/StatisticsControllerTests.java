@@ -17,8 +17,8 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.WebApplicationContext;
 
-import com.taskflow.backend.controller.StatisticsController;
 import com.taskflow.backend.dto.CreateTaskRequest;
 import com.taskflow.backend.entity.Task;
 import com.taskflow.backend.entity.User;
@@ -30,13 +30,13 @@ import com.taskflow.backend.service.UserService;
 class StatisticsControllerTests {
 
     @Autowired
-    private StatisticsController statisticsController;
-
-    @Autowired
     private TaskService taskService;
 
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private WebApplicationContext webApplicationContext;
 
     private MockMvc mockMvc;
 
@@ -44,7 +44,7 @@ class StatisticsControllerTests {
     void setUp() {
 
         mockMvc = MockMvcBuilders
-                .standaloneSetup(statisticsController)
+                .webAppContextSetup(webApplicationContext)
                 .build();
     }
 

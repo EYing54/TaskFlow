@@ -12,9 +12,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.WebApplicationContext;
 
-import com.taskflow.backend.controller.AuthController;
-import com.taskflow.backend.controller.TaskController;
 import com.taskflow.backend.entity.User;
 import com.taskflow.backend.service.UserService;
 
@@ -33,20 +32,17 @@ class AuthControllerTests {
     private static final String TEST_PASSWORD = "123456";
 
     @Autowired
-    private AuthController authController;
-
-    @Autowired
-    private TaskController taskController;
-
-    @Autowired
     private UserService userService;
+
+    @Autowired
+    private WebApplicationContext webApplicationContext;
 
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders
-                .standaloneSetup(authController, taskController)
+                .webAppContextSetup(webApplicationContext)
                 .build();
     }
 
