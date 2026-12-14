@@ -1,50 +1,56 @@
 <template>
-  <dialog
-    ref="dialog"
-    class="detail-dialog"
-    aria-labelledby="detail-heading"
-    @close="emit('close')"
-  >
-    <div class="detail-header">
-      <h2 id="detail-heading">任务详情</h2>
+  <BaseDialog title="任务详情" @close="emit('close')">
+    <!-- 加载状态 -->
+    <div v-if="loading" class="feedback" role="status">
+      <progress
+        class="loading-progress"
+        aria-label="正在加载任务详情"
+      ></progress>
+
+      <p class="md-body-medium">正在加载任务详情...</p>
+    </div>
+
+    <!-- 查询失败 -->
+    <div v-else-if="errorMessage" class="feedback" role="alert">
+      <p class="md-body-medium">
+        {{ errorMessage }}
+      </p>
 
       <button
         type="button"
-        class="close-button"
-        aria-label="关闭任务详情"
-        @click="closeDetail"
+        class="md-button md-button--outlined"
+        @click="loadTask"
       >
-        ×
-      </button>
-    </div>
-
-    <div v-if="loading" class="feedback">正在加载任务详情...</div>
-
-    <div v-else-if="errorMessage" class="feedback">
-      <p>{{ errorMessage }}</p>
-
-      <button type="button" class="retry-button" @click="loadTask">
         重新加载
       </button>
     </div>
 
+    <!-- 任务详情 -->
     <div v-else-if="task" class="detail-content">
-      <h3 class="task-title">{{ task.title }}</h3>
+      <h3 class="task-title md-title-large">
+        {{ task.title }}
+      </h3>
 
-      <div class="description-section">
-        <h4>任务描述</h4>
+      <!-- 任务描述 -->
+      <section class="description-section">
+        <h4 class="section-label md-label-medium">任务描述</h4>
 
-        <p class="task-description">
+        <p class="task-description md-body-medium">
           {{ task.description || "暂无任务描述" }}
         </p>
-      </div>
+      </section>
 
+      <hr class="md-divider" />
+
+      <!-- 任务属性 -->
       <dl class="detail-grid">
         <div class="detail-item">
           <dt>任务状态</dt>
 
-          <dd :class="'status-' + task.status">
-            {{ statusLabels[task.status] || "未知状态" }}
+          <dd>
+            <span class="status-badge" :class="'status-' + task.status">
+              {{ TASK_STATUS_LABELS[task.status] || "未知状态" }}
+            </span>
           </dd>
         </div>
 
@@ -52,53 +58,76 @@
           <dt>优先级</dt>
 
           <dd :class="'priority-' + task.priority">
-            {{ priorityLabels[task.priority] || "未知优先级" }}
+            {{ TASK_PRIORITY_LABELS[task.priority] || "未知优先级" }}
           </dd>
         </div>
 
         <div class="detail-item">
           <dt>任务分类</dt>
-          <dd>{{ task.category || "未分类" }}</dd>
+
+          <dd>
+            {{ task.category || "未分类" }}
+          </dd>
         </div>
 
         <div class="detail-item">
           <dt>截止日期</dt>
-          <dd>{{ task.dueDate || "无截止日期" }}</dd>
+
+          <dd>
+            <time v-if="task.dueDate" :datetime="task.dueDate">
+              {{ task.dueDate }}
+            </time>
+
+            <span v-else>无截止日期</span>
+          </dd>
         </div>
 
         <div class="detail-item">
           <dt>任务来源</dt>
-          <dd>{{ sourceLabels[task.source] || "未知来源" }}</dd>
+
+          <dd>
+            {{ TASK_SOURCE_LABELS[task.source] || "未知来源" }}
+          </dd>
         </div>
 
         <div class="detail-item">
           <dt>任务编号</dt>
+
           <dd>{{ task.id }}</dd>
         </div>
 
         <div class="detail-item">
           <dt>创建时间</dt>
-          <dd>{{ formatDateTime(task.createTime) }}</dd>
+
+          <dd>
+            {{ formatDateTime(task.createTime) }}
+          </dd>
         </div>
 
         <div class="detail-item">
           <dt>更新时间</dt>
-          <dd>{{ formatDateTime(task.updateTime) }}</dd>
+
+          <dd>
+            {{ formatDateTime(task.updateTime) }}
+          </dd>
         </div>
       </dl>
     </div>
-
-    <div class="detail-footer">
-      <button type="button" class="confirm-button" @click="closeDetail">
-        关闭
-      </button>
-    </div>
-  </dialog>
+  </BaseDialog>
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue";
+import { ref, watch, onBeforeUnmount } from "vue";
+
+import BaseDialog from "./common/BaseDialog.vue";
+
 import { getTaskDetail } from "../api/task";
+
+import {
+  TASK_STATUS_LABELS,
+  TASK_PRIORITY_LABELS,
+  TASK_SOURCE_LABELS,
+} from "../constants/task";
 
 const props = defineProps({
   taskId: {
@@ -109,27 +138,14 @@ const props = defineProps({
 
 const emit = defineEmits(["close"]);
 
-const dialog = ref(null);
+// 页面状态
 const task = ref(null);
 const loading = ref(true);
 const errorMessage = ref("");
 
-const statusLabels = {
-  0: "待办",
-  1: "进行中",
-  2: "已完成",
-};
-
-const priorityLabels = {
-  1: "高优先级",
-  2: "中优先级",
-  3: "低优先级",
-};
-
-const sourceLabels = {
-  1: "手动创建",
-  2: "AI生成",
-};
+// 请求版本控制
+let requestVersion = 0;
+let disposed = false;
 
 // 格式化日期时间
 const formatDateTime = (value) => {
@@ -142,206 +158,190 @@ const formatDateTime = (value) => {
 
 // 查询任务详情
 const loadTask = async () => {
+  if (disposed) {
+    return;
+  }
+
+  const version = ++requestVersion;
+
   loading.value = true;
   errorMessage.value = "";
+  task.value = null;
 
   try {
     const response = await getTaskDetail(props.taskId);
 
+    // 忽略已经失效的请求
+    if (disposed || version !== requestVersion) {
+      return;
+    }
+
     task.value = response.data;
   } catch (error) {
-    task.value = null;
+    if (disposed || version !== requestVersion) {
+      return;
+    }
 
     errorMessage.value = error.response?.data?.message || "任务详情加载失败";
   } finally {
-    loading.value = false;
+    if (!disposed && version === requestVersion) {
+      loading.value = false;
+    }
   }
 };
 
-// 关闭详情弹窗
-const closeDetail = () => {
-  dialog.value?.close();
-};
+// 首次加载及任务编号变化时重新查询
+watch(() => props.taskId, loadTask, {
+  immediate: true,
+});
 
-onMounted(() => {
-  dialog.value.showModal();
-
-  loadTask();
+// 组件卸载时使未完成的请求失效
+onBeforeUnmount(() => {
+  disposed = true;
+  requestVersion++;
 });
 </script>
 
 <style scoped>
-.detail-dialog {
-  width: 520px;
-  max-width: calc(100vw - 40px);
-  max-height: calc(100dvh - 48px);
-  box-sizing: border-box;
-  padding: 28px;
-  overflow-y: auto;
-  border: 1px solid #e5e5e5;
-  border-radius: 12px;
-  background: #fff;
-  color: #303030;
-}
-
-.detail-dialog::backdrop {
-  background: rgb(0 0 0 / 30%);
-}
-
-.detail-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-bottom: 18px;
-  border-bottom: 1px solid #eee;
-}
-
-.detail-header h2 {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 600;
-}
-
-.close-button {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 5px;
-  background: transparent;
-  color: #999;
-  font-size: 24px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.close-button:hover {
-  background: #f2f2f2;
-  color: #333;
-}
-
 .detail-content {
-  padding: 24px 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-spacing-6);
 }
 
+/* 任务标题 */
 .task-title {
-  margin: 0 0 24px;
-  font-size: 21px;
-  font-weight: 600;
-  line-height: 1.5;
+  margin: 0;
+
+  color: var(--md-sys-color-on-surface);
+
   overflow-wrap: anywhere;
 }
 
+/* 任务描述 */
 .description-section {
-  margin-bottom: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-spacing-2);
 }
 
-.description-section h4 {
-  margin: 0 0 10px;
-  color: #999;
-  font-size: 12px;
-  font-weight: 500;
+.section-label {
+  margin: 0;
+
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 .task-description {
   margin: 0;
-  color: #555;
-  font-size: 14px;
-  line-height: 1.8;
+
+  color: var(--md-sys-color-on-surface);
+
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
+/* 任务属性 */
 .detail-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 22px 20px;
+  gap: var(--app-spacing-6);
+
   margin: 0;
 }
 
+.detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-spacing-2);
+
+  min-width: 0;
+}
+
 .detail-item dt {
-  margin-bottom: 8px;
-  color: #999;
-  font-size: 12px;
+  color: var(--md-sys-color-on-surface-variant);
+
+  font-size: var(--md-sys-typescale-label-medium-size);
+  font-weight: var(--md-sys-typescale-label-medium-weight);
+  line-height: var(--md-sys-typescale-label-medium-line-height);
 }
 
 .detail-item dd {
   margin: 0;
-  color: #444;
-  font-size: 13px;
+
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+
   overflow-wrap: anywhere;
 }
 
-.detail-item .status-0 {
-  color: #a08b5b;
+/* 任务状态 */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+
+  min-height: 28px;
+  padding: 4px 12px;
+
+  border-radius: var(--md-sys-shape-corner-full);
+
+  font-size: var(--md-sys-typescale-label-medium-size);
+  font-weight: var(--md-sys-typescale-label-medium-weight);
+
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface-variant);
 }
 
-.detail-item .status-1 {
-  color: #587eab;
+.status-1 {
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
 }
 
-.detail-item .status-2 {
-  color: #48866c;
+.status-2 {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
 }
 
-.detail-item .priority-1 {
-  color: #c66b64;
+/* 优先级颜色 */
+.priority-1 {
+  color: var(--md-sys-color-error);
 }
 
-.detail-item .priority-2 {
-  color: #b18b4b;
+.priority-2 {
+  color: var(--md-sys-color-primary);
 }
 
-.detail-item .priority-3 {
-  color: #999;
+.priority-3 {
+  color: var(--md-sys-color-tertiary);
 }
 
+/* 加载与错误状态 */
 .feedback {
-  padding: 40px 0;
-  color: #999;
-  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--app-spacing-4);
+
+  padding: 48px 16px;
+
+  color: var(--md-sys-color-on-surface-variant);
+
   text-align: center;
 }
 
-.retry-button {
-  padding: 8px 14px;
-  border: 1px solid #ddd;
-  border-radius: 6px;
-  background: #fff;
-  color: #666;
-  cursor: pointer;
+.feedback p {
+  margin: 0;
 }
 
-.detail-footer {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: 18px;
-  border-top: 1px solid #eee;
-}
+.loading-progress {
+  width: 160px;
 
-.confirm-button {
-  padding: 10px 22px;
-  border: none;
-  border-radius: 6px;
-  background: #397c65;
-  color: #fff;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.confirm-button:hover {
-  background: #306b57;
+  accent-color: var(--md-sys-color-primary);
 }
 
 @media (max-width: 480px) {
-  .detail-dialog {
-    padding: 20px;
-  }
-
   .detail-grid {
     grid-template-columns: 1fr;
+    gap: var(--app-spacing-4);
   }
 }
 </style>
