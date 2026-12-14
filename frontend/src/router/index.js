@@ -2,55 +2,67 @@ import { createRouter, createWebHistory } from "vue-router";
 
 import Login from "../components/Login.vue";
 import Register from "../components/Register.vue";
+
+import WorkspaceLayout from "../layouts/WorkspaceLayout.vue";
 import TaskView from "../views/TaskView.vue";
 
 import { getCurrentUser } from "../api/user";
 
 const routes = [
-  {
-    path: "/",
-    redirect: "/tasks",
-  },
-
+  // 登录页面
   {
     path: "/login",
     name: "Login",
     component: Login,
-
     meta: {
       guestOnly: true,
     },
   },
 
+  // 注册页面
   {
     path: "/register",
     name: "Register",
     component: Register,
-
     meta: {
       guestOnly: true,
     },
   },
 
+  // 已登录工作区
   {
-    path: "/tasks",
-    name: "Tasks",
-    component: TaskView,
-
+    path: "/",
+    component: WorkspaceLayout,
     meta: {
       requiresAuth: true,
     },
-  },
 
-  {
-    path: "/dashboard",
-    name: "Dashboard",
+    children: [
+      // 默认进入任务管理页面
+      {
+        path: "",
+        redirect: {
+          name: "Tasks",
+        },
+      },
 
-    component: () => import("../views/DashboardView.vue"),
+      // 任务管理
+      {
+        path: "tasks",
+        name: "Tasks",
+        component: TaskView,
+        meta: {
+          hasSidebarContent: true,
+        },
+      },
 
-    meta: {
-      requiresAuth: true,
-    },
+      // 统计看板
+      {
+        path: "dashboard",
+        name: "Dashboard",
+        component: () => import("../views/DashboardView.vue"),
+      },
+    ],
   },
 ];
 

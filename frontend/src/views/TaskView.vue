@@ -1,9 +1,7 @@
 <template>
-  <div class="workspace">
-    <!-- 左侧导航栏 -->
-    <aside class="sidebar">
-      <WorkspaceNavigation />
-
+  <div class="task-page">
+    <!-- 任务专属侧边栏筛选 -->
+    <Teleport defer to="#workspace-sidebar-extra">
       <div class="nav-group">
         <p class="nav-heading">任务筛选</p>
 
@@ -13,6 +11,7 @@
           type="button"
           class="nav-item"
           :class="{ active: currentStatus === item.value }"
+          :aria-pressed="currentStatus === item.value"
           :disabled="isMutating"
           @click="changeStatus(item.value)"
         >
@@ -23,367 +22,363 @@
           </span>
         </button>
       </div>
+    </Teleport>
 
-      <UserMenu />
-    </aside>
-
-    <!-- 右侧主要内容 -->
-    <main class="main-content">
-      <div class="content-inner">
-        <!-- 页面标题 -->
-        <header class="page-header">
-          <div>
-            <h1>我的任务</h1>
-            <p>管理日常事项，保持进度清晰。</p>
-          </div>
-
-          <span class="total-count"> 共 {{ total }} 项任务 </span>
-        </header>
-
-        <!-- 搜索与新建任务 -->
-        <div class="toolbar">
-          <input
-            v-model="keyword"
-            type="search"
-            class="search-input"
-            placeholder="搜索任务..."
-            aria-label="搜索任务"
-            maxlength="100"
-            :disabled="isMutating"
-            @input="scheduleSearch"
-          />
-
-          <button
-            type="button"
-            class="create-button"
-            :disabled="taskBusy"
-            @click="toggleTaskForm"
-          >
-            {{ showCreate ? "收起表单" : "+ 新建任务" }}
-          </button>
+    <!-- 任务管理内容 -->
+    <div class="content-inner">
+      <!-- 页面标题 -->
+      <header class="page-header">
+        <div>
+          <h1>我的任务</h1>
+          <p>管理日常事项，保持进度清晰。</p>
         </div>
 
-        <!-- 筛选工具栏 -->
-        <div class="filter-bar">
-          <select
-            v-model="currentPriority"
-            class="filter-select"
-            aria-label="筛选优先级"
-            :disabled="isMutating"
-            @change="applyFilters"
-          >
-            <option value="">全部优先级</option>
-            <option value="1">高优先级</option>
-            <option value="2">中优先级</option>
-            <option value="3">低优先级</option>
-          </select>
+        <span class="total-count"> 共 {{ total }} 项任务 </span>
+      </header>
+
+      <!-- 搜索与新建任务 -->
+      <div class="toolbar">
+        <input
+          v-model="keyword"
+          type="search"
+          class="search-input"
+          placeholder="搜索任务..."
+          aria-label="搜索任务"
+          maxlength="100"
+          :disabled="isMutating"
+          @input="scheduleSearch"
+        />
+
+        <button
+          type="button"
+          class="create-button"
+          :disabled="taskBusy"
+          @click="toggleTaskForm"
+        >
+          {{ showCreate ? "收起表单" : "+ 新建任务" }}
+        </button>
+      </div>
+
+      <!-- 筛选工具栏 -->
+      <div class="filter-bar">
+        <select
+          v-model="currentPriority"
+          class="filter-select"
+          aria-label="筛选优先级"
+          :disabled="isMutating"
+          @change="applyFilters"
+        >
+          <option value="">全部优先级</option>
+          <option value="1">高优先级</option>
+          <option value="2">中优先级</option>
+          <option value="3">低优先级</option>
+        </select>
+
+        <input
+          v-model="currentCategory"
+          type="text"
+          class="category-input"
+          placeholder="按分类筛选"
+          aria-label="筛选任务分类"
+          maxlength="30"
+          :disabled="isMutating"
+          @input="scheduleSearch"
+        />
+
+        <button
+          type="button"
+          class="reset-button"
+          :disabled="isMutating || !hasFilters"
+          @click="resetFilters"
+        >
+          重置筛选
+        </button>
+      </div>
+
+      <!-- 新建与编辑任务表单 -->
+      <form v-if="showCreate" class="create-form" @submit.prevent="saveTask">
+        <h2>
+          {{ editingTaskId === null ? "创建任务" : "编辑任务" }}
+        </h2>
+
+        <div class="form-group">
+          <label for="task-title">任务标题</label>
 
           <input
-            v-model="currentCategory"
+            id="task-title"
+            v-model="newTask.title"
             type="text"
-            class="category-input"
-            placeholder="按分类筛选"
-            aria-label="筛选任务分类"
-            maxlength="30"
-            :disabled="isMutating"
-            @input="scheduleSearch"
+            placeholder="输入任务标题"
+            maxlength="100"
+            :disabled="savingTask"
+            required
           />
-
-          <button
-            type="button"
-            class="reset-button"
-            :disabled="isMutating || !hasFilters"
-            @click="resetFilters"
-          >
-            重置筛选
-          </button>
         </div>
 
-        <!-- 新建/编辑任务表单 -->
-        <form v-if="showCreate" class="create-form" @submit.prevent="saveTask">
-          <h2>
-            {{ editingTaskId === null ? "创建任务" : "编辑任务" }}
-          </h2>
+        <div class="form-group">
+          <label for="task-description">任务描述</label>
 
+          <textarea
+            id="task-description"
+            v-model="newTask.description"
+            placeholder="添加任务描述（可选）"
+            maxlength="2000"
+            rows="3"
+            :disabled="savingTask"
+          ></textarea>
+        </div>
+
+        <div class="form-row">
           <div class="form-group">
-            <label for="task-title">任务标题</label>
-
-            <input
-              id="task-title"
-              v-model="newTask.title"
-              type="text"
-              placeholder="输入任务标题"
-              maxlength="100"
-              :disabled="savingTask"
-              required
-            />
-          </div>
-
-          <div class="form-group">
-            <label for="task-description">任务描述</label>
-
-            <textarea
-              id="task-description"
-              v-model="newTask.description"
-              placeholder="添加任务描述（可选）"
-              maxlength="2000"
-              rows="3"
-              :disabled="savingTask"
-            ></textarea>
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="task-priority">优先级</label>
-
-              <select
-                id="task-priority"
-                v-model.number="newTask.priority"
-                :disabled="savingTask"
-              >
-                <option :value="1">高优先级</option>
-                <option :value="2">中优先级</option>
-                <option :value="3">低优先级</option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="task-category">分类</label>
-
-              <input
-                id="task-category"
-                v-model="newTask.category"
-                type="text"
-                placeholder="例如：学习"
-                maxlength="30"
-                :disabled="savingTask"
-              />
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label for="task-date">截止日期</label>
-
-            <input
-              id="task-date"
-              v-model="newTask.dueDate"
-              type="date"
-              :min="taskDateMin"
-              :disabled="savingTask"
-            />
-          </div>
-
-          <p v-if="createError" class="form-error" role="alert">
-            {{ createError }}
-          </p>
-
-          <div class="form-actions">
-            <button
-              type="button"
-              class="cancel-button"
-              :disabled="taskBusy"
-              @click="closeTaskForm"
-            >
-              取消
-            </button>
-
-            <button type="submit" class="submit-button" :disabled="taskBusy">
-              {{
-                savingTask
-                  ? "保存中..."
-                  : editingTaskId === null
-                    ? "确认创建"
-                    : "保存修改"
-              }}
-            </button>
-          </div>
-        </form>
-
-        <!-- 任务操作错误提示 -->
-        <p v-if="updateError" class="update-error" role="alert">
-          {{ updateError }}
-        </p>
-
-        <!-- 任务列表标题 -->
-        <div class="list-heading">
-          <span>任务</span>
-          <span>操作 / 状态 / 截止日期</span>
-        </div>
-
-        <!-- 加载状态 -->
-        <div v-if="loading" class="feedback">正在加载任务...</div>
-
-        <!-- 查询失败 -->
-        <div v-else-if="errorMessage" class="feedback">
-          <p>{{ errorMessage }}</p>
-
-          <button type="button" @click="loadTasks">重新加载</button>
-        </div>
-
-        <!-- 空列表 -->
-        <div v-else-if="tasks.length === 0" class="feedback">
-          暂无符合条件的任务
-        </div>
-
-        <!-- 任务列表 -->
-        <div v-else class="task-list">
-          <article v-for="task in tasks" :key="task.id" class="task-row">
-            <!-- 任务完成按钮 -->
-            <button
-              type="button"
-              class="task-indicator"
-              :class="{ completed: task.status === 2 }"
-              :disabled="taskBusy"
-              :aria-label="task.status === 2 ? '恢复待办' : '完成任务'"
-              @click="updateTaskStatus(task.id, task.status === 2 ? 0 : 2)"
-            >
-              {{ task.status === 2 ? "✓" : "" }}
-            </button>
-
-            <!-- 任务信息 -->
-            <div class="task-info">
-              <h3 :class="{ done: task.status === 2 }">
-                <button
-                  type="button"
-                  class="task-title-button"
-                  :disabled="taskBusy"
-                  @click="openDetail(task.id)"
-                >
-                  {{ task.title }}
-                </button>
-              </h3>
-
-              <p v-if="task.description">
-                {{ task.description }}
-              </p>
-
-              <div class="task-meta">
-                <span>{{ task.category || "未分类" }}</span>
-
-                <span class="meta-separator">·</span>
-
-                <span :class="'priority-' + task.priority">
-                  {{ priorityLabels[task.priority] || "普通" }}
-                </span>
-              </div>
-            </div>
-
-            <!-- 任务操作 -->
-            <div class="task-side">
-              <div class="task-actions">
-                <button
-                  type="button"
-                  class="detail-button"
-                  :disabled="taskBusy"
-                  @click="openDetail(task.id)"
-                >
-                  详情
-                </button>
-
-                <button
-                  type="button"
-                  class="edit-button"
-                  :disabled="taskBusy"
-                  @click="openEdit(task)"
-                >
-                  编辑
-                </button>
-
-                <button
-                  type="button"
-                  class="delete-button"
-                  :disabled="taskBusy"
-                  @click="deleteTask(task)"
-                >
-                  {{ deletingTaskId === task.id ? "删除中..." : "删除" }}
-                </button>
-              </div>
-
-              <select
-                class="status-select"
-                :class="'status-' + task.status"
-                :value="task.status"
-                :disabled="taskBusy"
-                aria-label="任务状态"
-                @change="updateTaskStatus(task.id, Number($event.target.value))"
-              >
-                <option
-                  v-for="(label, value) in statusLabels"
-                  :key="value"
-                  :value="value"
-                >
-                  {{ label }}
-                </option>
-              </select>
-
-              <time v-if="task.dueDate">
-                {{ task.dueDate }}
-              </time>
-
-              <span v-else class="no-date"> 无截止日期 </span>
-            </div>
-          </article>
-        </div>
-
-        <!-- 分页区域 -->
-        <div v-if="!loading && !errorMessage" class="pagination">
-          <div class="pagination-info">
-            <span>
-              显示 {{ firstRecord }} - {{ lastRecord }} 项， 共 {{ total }} 项
-            </span>
+            <label for="task-priority">优先级</label>
 
             <select
-              v-model.number="pageSize"
-              class="page-size-select"
-              aria-label="每页任务数量"
-              :disabled="taskBusy"
-              @change="changePageSize"
+              id="task-priority"
+              v-model.number="newTask.priority"
+              :disabled="savingTask"
             >
-              <option :value="10">10条/页</option>
-              <option :value="20">20条/页</option>
-              <option :value="50">50条/页</option>
+              <option :value="1">高优先级</option>
+              <option :value="2">中优先级</option>
+              <option :value="3">低优先级</option>
             </select>
           </div>
 
-          <div class="pagination-controls">
-            <button
-              type="button"
-              class="page-button"
-              :disabled="taskBusy || currentPage <= 1"
-              @click="changePage(currentPage - 1)"
-            >
-              上一页
-            </button>
+          <div class="form-group">
+            <label for="task-category">分类</label>
 
-            <button
-              v-for="page in visiblePages"
-              :key="page"
-              type="button"
-              class="page-button page-number"
-              :class="{ active: page === currentPage }"
-              :aria-current="page === currentPage ? 'page' : undefined"
-              :disabled="taskBusy || page === currentPage"
-              @click="changePage(page)"
-            >
-              {{ page }}
-            </button>
-
-            <button
-              type="button"
-              class="page-button"
-              :disabled="taskBusy || currentPage >= displayPages"
-              @click="changePage(currentPage + 1)"
-            >
-              下一页
-            </button>
-
-            <span class="page-summary">
-              {{ currentPage }} / {{ displayPages }}
-            </span>
+            <input
+              id="task-category"
+              v-model="newTask.category"
+              type="text"
+              placeholder="例如：学习"
+              maxlength="30"
+              :disabled="savingTask"
+            />
           </div>
         </div>
+
+        <div class="form-group">
+          <label for="task-date">截止日期</label>
+
+          <input
+            id="task-date"
+            v-model="newTask.dueDate"
+            type="date"
+            :min="taskDateMin"
+            :disabled="savingTask"
+          />
+        </div>
+
+        <p v-if="createError" class="form-error" role="alert">
+          {{ createError }}
+        </p>
+
+        <div class="form-actions">
+          <button
+            type="button"
+            class="cancel-button"
+            :disabled="taskBusy"
+            @click="closeTaskForm"
+          >
+            取消
+          </button>
+
+          <button type="submit" class="submit-button" :disabled="taskBusy">
+            {{
+              savingTask
+                ? "保存中..."
+                : editingTaskId === null
+                  ? "确认创建"
+                  : "保存修改"
+            }}
+          </button>
+        </div>
+      </form>
+
+      <!-- 任务操作错误提示 -->
+      <p v-if="updateError" class="update-error" role="alert">
+        {{ updateError }}
+      </p>
+
+      <!-- 任务列表标题 -->
+      <div class="list-heading">
+        <span>任务</span>
+        <span>操作 / 状态 / 截止日期</span>
       </div>
-    </main>
+
+      <!-- 加载状态 -->
+      <div v-if="loading" class="feedback">正在加载任务...</div>
+
+      <!-- 查询失败 -->
+      <div v-else-if="errorMessage" class="feedback">
+        <p>{{ errorMessage }}</p>
+
+        <button type="button" @click="loadTasks">重新加载</button>
+      </div>
+
+      <!-- 空列表 -->
+      <div v-else-if="tasks.length === 0" class="feedback">
+        暂无符合条件的任务
+      </div>
+
+      <!-- 任务列表 -->
+      <div v-else class="task-list">
+        <article v-for="task in tasks" :key="task.id" class="task-row">
+          <!-- 任务完成按钮 -->
+          <button
+            type="button"
+            class="task-indicator"
+            :class="{ completed: task.status === 2 }"
+            :disabled="taskBusy"
+            :aria-label="task.status === 2 ? '恢复待办' : '完成任务'"
+            @click="updateTaskStatus(task.id, task.status === 2 ? 0 : 2)"
+          >
+            {{ task.status === 2 ? "✓" : "" }}
+          </button>
+
+          <!-- 任务信息 -->
+          <div class="task-info">
+            <h3 :class="{ done: task.status === 2 }">
+              <button
+                type="button"
+                class="task-title-button"
+                :disabled="taskBusy"
+                @click="openDetail(task.id)"
+              >
+                {{ task.title }}
+              </button>
+            </h3>
+
+            <p v-if="task.description">
+              {{ task.description }}
+            </p>
+
+            <div class="task-meta">
+              <span>{{ task.category || "未分类" }}</span>
+
+              <span class="meta-separator">·</span>
+
+              <span :class="'priority-' + task.priority">
+                {{ priorityLabels[task.priority] || "普通" }}
+              </span>
+            </div>
+          </div>
+
+          <!-- 任务操作 -->
+          <div class="task-side">
+            <div class="task-actions">
+              <button
+                type="button"
+                class="detail-button"
+                :disabled="taskBusy"
+                @click="openDetail(task.id)"
+              >
+                详情
+              </button>
+
+              <button
+                type="button"
+                class="edit-button"
+                :disabled="taskBusy"
+                @click="openEdit(task)"
+              >
+                编辑
+              </button>
+
+              <button
+                type="button"
+                class="delete-button"
+                :disabled="taskBusy"
+                @click="deleteTask(task)"
+              >
+                {{ deletingTaskId === task.id ? "删除中..." : "删除" }}
+              </button>
+            </div>
+
+            <select
+              class="status-select"
+              :class="'status-' + task.status"
+              :value="task.status"
+              :disabled="taskBusy"
+              aria-label="任务状态"
+              @change="updateTaskStatus(task.id, Number($event.target.value))"
+            >
+              <option
+                v-for="(label, value) in statusLabels"
+                :key="value"
+                :value="value"
+              >
+                {{ label }}
+              </option>
+            </select>
+
+            <time v-if="task.dueDate" :datetime="task.dueDate">
+              {{ task.dueDate }}
+            </time>
+
+            <span v-else class="no-date"> 无截止日期 </span>
+          </div>
+        </article>
+      </div>
+
+      <!-- 分页区域 -->
+      <div v-if="!loading && !errorMessage" class="pagination">
+        <div class="pagination-info">
+          <span>
+            显示 {{ firstRecord }} - {{ lastRecord }} 项， 共 {{ total }} 项
+          </span>
+
+          <select
+            v-model.number="pageSize"
+            class="page-size-select"
+            aria-label="每页任务数量"
+            :disabled="taskBusy"
+            @change="changePageSize"
+          >
+            <option :value="10">10条/页</option>
+            <option :value="20">20条/页</option>
+            <option :value="50">50条/页</option>
+          </select>
+        </div>
+
+        <div class="pagination-controls">
+          <button
+            type="button"
+            class="page-button"
+            :disabled="taskBusy || currentPage <= 1"
+            @click="changePage(currentPage - 1)"
+          >
+            上一页
+          </button>
+
+          <button
+            v-for="page in visiblePages"
+            :key="page"
+            type="button"
+            class="page-button page-number"
+            :class="{ active: page === currentPage }"
+            :aria-current="page === currentPage ? 'page' : undefined"
+            :disabled="taskBusy || page === currentPage"
+            @click="changePage(page)"
+          >
+            {{ page }}
+          </button>
+
+          <button
+            type="button"
+            class="page-button"
+            :disabled="taskBusy || currentPage >= displayPages"
+            @click="changePage(currentPage + 1)"
+          >
+            下一页
+          </button>
+
+          <span class="page-summary">
+            {{ currentPage }} / {{ displayPages }}
+          </span>
+        </div>
+      </div>
+    </div>
 
     <!-- 任务详情弹窗 -->
     <TaskDetail
@@ -399,9 +394,7 @@ import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 
 import * as taskApi from "../api/task";
 
-import UserMenu from "../components/UserMenu.vue";
 import TaskDetail from "../components/TaskDetail.vue";
-import WorkspaceNavigation from "../components/WorkspaceNavigation.vue";
 
 // 任务列表状态
 const tasks = ref([]);
@@ -558,7 +551,7 @@ const visiblePages = computed(() => {
 
   let start = Math.max(1, currentPage.value - Math.floor(maxVisible / 2));
 
-  let end = Math.min(pages, start + maxVisible - 1);
+  const end = Math.min(pages, start + maxVisible - 1);
 
   start = Math.max(1, end - maxVisible + 1);
 
@@ -932,89 +925,90 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* 整体布局 */
-.workspace {
-  display: flex;
-  height: 100vh;
-  height: 100dvh;
-  overflow: hidden;
-  background: #fff;
-  color: #242424;
+/* 任务页面 */
+.task-page {
+  min-height: 100%;
+  background: var(--md-sys-color-surface-container-lowest);
+  color: var(--md-sys-color-on-surface);
 }
 
-/* 左侧导航栏 */
-.sidebar {
+/* 任务筛选区域 */
+.nav-group {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-
-  width: 236px;
-  height: 100%;
-  box-sizing: border-box;
-  flex-shrink: 0;
-
-  padding: 24px 14px;
-
-  background: var(--md-sys-color-surface-container-low);
-
-  border-right: 1px solid var(--md-sys-color-outline-variant);
-
-  overflow-y: auto;
+  gap: 4px;
 }
 
+/* 任务筛选标题 */
 .nav-heading {
-  margin: 0 0 16px;
-  padding: 0 12px;
-  color: #999;
-  font-size: 12px;
-  font-weight: 600;
+  margin: 0 0 8px;
+  padding: 12px 16px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-label-medium-size);
+  font-weight: 500;
 }
 
+/* 任务筛选项 */
 .nav-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   width: 100%;
-  padding: 12px;
+  min-height: 48px;
+  padding: 0 16px;
   border: none;
-  border-radius: 7px;
+  border-radius: var(--md-sys-shape-corner-full);
   background: transparent;
-  color: #666;
-  font-size: 14px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-label-large-size);
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
 }
 
-.nav-item:hover {
-  background: #ededeb;
+.nav-item:hover:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-on-surface) 8%,
+    transparent
+  );
 }
 
 .nav-item.active {
-  background: #e6ebe5;
-  color: #32644e;
-  font-weight: 600;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.nav-item.active:hover:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-secondary-container),
+    var(--md-sys-color-on-secondary-container) 8%
+  );
+}
+
+.nav-item:active:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-on-surface) 12%,
+    transparent
+  );
 }
 
 .nav-item:disabled {
-  opacity: 0.6;
+  opacity: 0.38;
   cursor: not-allowed;
 }
 
 .nav-count {
-  color: #999;
-  font-size: 12px;
+  color: inherit;
+  font-size: var(--md-sys-typescale-label-medium-size);
   font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
-/* 右侧滚动区域 */
-.main-content {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
+/* 页面内容 */
 .content-inner {
   max-width: 980px;
   margin: 0 auto;
@@ -1592,24 +1586,9 @@ onBeforeUnmount(() => {
 
 /* 移动端适配 */
 @media (max-width: 720px) {
-  .workspace {
-    flex-direction: column;
-    height: auto;
-    min-height: 100vh;
-    overflow: visible;
-  }
-
-  .sidebar {
-    width: 100%;
-    height: auto;
-    padding: 18px 14px;
-    border-right: none;
-    border-bottom: 1px solid #eee;
-    overflow: visible;
-  }
-
   .nav-group {
     display: flex;
+    flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
@@ -1624,10 +1603,6 @@ onBeforeUnmount(() => {
     width: auto;
     gap: 12px;
     padding: 9px 12px;
-  }
-
-  .main-content {
-    overflow: visible;
   }
 
   .content-inner {
