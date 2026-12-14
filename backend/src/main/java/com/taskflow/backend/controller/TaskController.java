@@ -1,7 +1,9 @@
 package com.taskflow.backend.controller;
 
-import java.time.LocalDate;
-import java.util.Map;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.taskflow.backend.dto.CreateTaskRequest;
+import com.taskflow.backend.dto.MessageResponse;
 import com.taskflow.backend.dto.UpdateTaskRequest;
 import com.taskflow.backend.dto.UpdateTaskStatusRequest;
 import com.taskflow.backend.entity.Task;
@@ -54,43 +57,20 @@ public class TaskController {
          */
         @GetMapping("/page")
         public ResponseEntity<?> getTaskPage(
-                        @RequestParam(name = "page", defaultValue = "1") int page,
-                        @RequestParam(name = "size", defaultValue = "10") int size,
-                        @RequestParam(name = "keyword", required = false) String keyword,
-                        @RequestParam(name = "status", required = false) Integer status,
-                        @RequestParam(name = "priority", required = false) Integer priority,
-                        @RequestParam(name = "category", required = false) String category,
+
+                        @RequestParam(name = "page", defaultValue = "1") @Min(value = 1, message = "页码不能小于1") int page,
+
+                        @RequestParam(name = "size", defaultValue = "10") @Min(value = 1, message = "每页数量应为1-100") @Max(value = 100, message = "每页数量应为1-100") int size,
+
+                        @RequestParam(name = "keyword", required = false) @Size(max = 100, message = "搜索关键词不能超过100个字符") String keyword,
+
+                        @RequestParam(name = "status", required = false) @Min(value = 0, message = "任务状态无效") @Max(value = 2, message = "任务状态无效") Integer status,
+
+                        @RequestParam(name = "priority", required = false) @Min(value = 1, message = "任务优先级无效") @Max(value = 3, message = "任务优先级无效") Integer priority,
+
+                        @RequestParam(name = "category", required = false) @Size(max = 30, message = "分类不能超过30个字符") String category,
+
                         @RequestAttribute("userId") Long userId) {
-
-                if (page < 1) {
-                        return ResponseEntity.badRequest()
-                                        .body(Map.of("message", "页码不能小于1"));
-                }
-
-                if (size < 1 || size > 100) {
-                        return ResponseEntity.badRequest()
-                                        .body(Map.of("message", "每页数量应为1-100"));
-                }
-
-                if (keyword != null && keyword.trim().length() > 100) {
-                        return ResponseEntity.badRequest()
-                                        .body(Map.of("message", "搜索关键词不能超过100个字符"));
-                }
-
-                if (status != null && (status < 0 || status > 2)) {
-                        return ResponseEntity.badRequest()
-                                        .body(Map.of("message", "任务状态无效"));
-                }
-
-                if (priority != null && (priority < 1 || priority > 3)) {
-                        return ResponseEntity.badRequest()
-                                        .body(Map.of("message", "任务优先级无效"));
-                }
-
-                if (category != null && category.trim().length() > 30) {
-                        return ResponseEntity.badRequest()
-                                        .body(Map.of("message", "分类不能超过30个字符"));
-                }
 
                 return ResponseEntity.ok(
                                 taskService.getTaskPage(
@@ -115,7 +95,8 @@ public class TaskController {
 
                 if (task == null) {
                         return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                                        .body(Map.of("message", "任务不存在或无权限查看"));
+                                        .body(new MessageResponse(
+                                                        "任务不存在或无权限查看"));
                 }
 
                 return ResponseEntity.ok(task);
@@ -125,27 +106,9 @@ public class TaskController {
          * 创建任务
          */
         @PostMapping
-        public ResponseEntity<?> createTask(
-                        @RequestBody CreateTaskRequest taskRequest,
+        public ResponseEntity<Task> createTask(
+                        @Valid @RequestBody CreateTaskRequest taskRequest,
                         @RequestAttribute("userId") Long userId) {
-
-                String validationMessage = validateTaskFields(
-                                taskRequest.title(),
-                                taskRequest.description(),
-                                taskRequest.priority(),
-                                taskRequest.category());
-
-                if (validationMessage != null) {
-                        return ResponseEntity.badRequest()
-                                        .body(Map.of("message", validationMessage));
-                }
-
-                if (taskRequest.dueDate() != null
-                                && taskRequest.dueDate().isBefore(LocalDate.now())) {
-
-                        return ResponseEntity.badRequest()
-                                        .body(Map.of("message", "截止日期不能早于今天"));
-                }
 
                 return ResponseEntity.status(HttpStatus.CREATED)
                                 .body(taskService.createTask(userId, taskRequest));
@@ -155,21 +118,10 @@ public class TaskController {
          * 编辑任务
          */
         @PutMapping("/{id}")
-        public ResponseEntity<?> updateTask(
+        public ResponseEntity<MessageResponse> updateTask(
                         @PathVariable("id") Long taskId,
-                        @RequestBody UpdateTaskRequest taskRequest,
+                        @Valid @RequestBody UpdateTaskRequest taskRequest,
                         @RequestAttribute("userId") Long userId) {
-
-                String validationMessage = validateTaskFields(
-                                taskRequest.title(),
-                                taskRequest.description(),
-                                taskRequest.priority(),
-                                taskRequest.category());
-
-                if (validationMessage != null) {
-                        return ResponseEntity.badRequest()
-                                        .body(Map.of("message", validationMessage));
-                }
 
                 boolean updated;
 
@@ -180,89 +132,58 @@ public class TaskController {
                                         taskRequest);
                 } catch (IllegalArgumentException exception) {
                         return ResponseEntity.badRequest()
-                                        .body(Map.of("message", exception.getMessage()));
+                                        .body(new MessageResponse(
+                                                        exception.getMessage()));
                 }
 
                 if (!updated) {
                         return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                                        .body(Map.of("message", "任务不存在或无权限修改"));
+                                        .body(new MessageResponse(
+                                                        "任务不存在或无权限修改"));
                 }
 
                 return ResponseEntity.ok(
-                                Map.of("message", "任务修改成功"));
+                                new MessageResponse("任务修改成功"));
         }
 
         /**
          * 修改任务状态
          */
         @PatchMapping("/{id}/status")
-        public ResponseEntity<?> updateTaskStatus(
+        public ResponseEntity<MessageResponse> updateTaskStatus(
                         @PathVariable("id") Long taskId,
-                        @RequestBody UpdateTaskStatusRequest taskRequest,
+                        @Valid @RequestBody UpdateTaskStatusRequest taskRequest,
                         @RequestAttribute("userId") Long userId) {
 
-                Integer status = taskRequest.status();
+                if (!taskService.updateTaskStatus(
+                                userId,
+                                taskId,
+                                taskRequest.status())) {
 
-                if (status == null || status < 0 || status > 2) {
-                        return ResponseEntity.badRequest()
-                                        .body(Map.of("message", "任务状态无效"));
-                }
-
-                if (!taskService.updateTaskStatus(userId, taskId, status)) {
                         return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                                        .body(Map.of("message", "任务不存在或无权限修改"));
+                                        .body(new MessageResponse(
+                                                        "任务不存在或无权限修改"));
                 }
 
                 return ResponseEntity.ok(
-                                Map.of("message", "任务状态修改成功"));
+                                new MessageResponse("任务状态修改成功"));
         }
 
         /**
          * 删除任务
          */
         @DeleteMapping("/{id}")
-        public ResponseEntity<?> deleteTask(
+        public ResponseEntity<MessageResponse> deleteTask(
                         @PathVariable("id") Long taskId,
                         @RequestAttribute("userId") Long userId) {
 
                 if (!taskService.deleteTask(userId, taskId)) {
                         return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                                        .body(Map.of("message", "任务不存在或无权限删除"));
+                                        .body(new MessageResponse(
+                                                        "任务不存在或无权限删除"));
                 }
 
                 return ResponseEntity.ok(
-                                Map.of("message", "任务删除成功"));
-        }
-
-        /**
-         * 校验任务基础字段
-         */
-        private String validateTaskFields(
-                        String title,
-                        String description,
-                        Integer priority,
-                        String category) {
-
-                if (title == null || title.isBlank()) {
-                        return "任务标题不能为空";
-                }
-
-                if (title.trim().length() > 100) {
-                        return "任务标题不能超过100个字符";
-                }
-
-                if (description != null && description.length() > 2000) {
-                        return "任务描述不能超过2000个字符";
-                }
-
-                if (priority != null && (priority < 1 || priority > 3)) {
-                        return "任务优先级无效";
-                }
-
-                if (category != null && category.trim().length() > 30) {
-                        return "分类不能超过30个字符";
-                }
-
-                return null;
+                                new MessageResponse("任务删除成功"));
         }
 }
