@@ -1,8 +1,15 @@
 import request from "../utils/request";
 
-// 查询任务列表
+// 查询全部任务
 export const getTasks = (params = {}) => {
   return request.get("/api/tasks", {
+    params,
+  });
+};
+
+// 根据条件分页查询任务
+export const getTaskPage = (params = {}) => {
+  return request.get("/api/tasks/page", {
     params,
   });
 };

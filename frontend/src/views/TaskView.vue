@@ -11,7 +11,8 @@
           type="button"
           class="nav-item"
           :class="{ active: currentStatus === item.value }"
-          @click="currentStatus = item.value"
+          :disabled="isMutating"
+          @click="changeStatus(item.value)"
         >
           <span>{{ item.label }}</span>
           <span class="nav-count">{{ getCount(item.value) }}</span>
@@ -31,7 +32,7 @@
             <p>管理日常事项，保持进度清晰。</p>
           </div>
 
-          <span class="total-count"> {{ filteredTasks.length }} 项任务 </span>
+          <span class="total-count"> 共 {{ total }} 项任务 </span>
         </header>
 
         <!-- 搜索与新建任务 -->
@@ -42,6 +43,9 @@
             class="search-input"
             placeholder="搜索任务..."
             aria-label="搜索任务"
+            maxlength="100"
+            :disabled="isMutating"
+            @input="scheduleSearch"
           />
 
           <button
@@ -51,6 +55,42 @@
             @click="toggleTaskForm"
           >
             {{ showCreate ? "收起表单" : "+ 新建任务" }}
+          </button>
+        </div>
+
+        <!-- 筛选工具栏 -->
+        <div class="filter-bar">
+          <select
+            v-model="currentPriority"
+            class="filter-select"
+            aria-label="筛选优先级"
+            :disabled="isMutating"
+            @change="applyFilters"
+          >
+            <option value="">全部优先级</option>
+            <option value="1">高优先级</option>
+            <option value="2">中优先级</option>
+            <option value="3">低优先级</option>
+          </select>
+
+          <input
+            v-model="currentCategory"
+            type="text"
+            class="category-input"
+            placeholder="按分类筛选"
+            aria-label="筛选任务分类"
+            maxlength="30"
+            :disabled="isMutating"
+            @input="scheduleSearch"
+          />
+
+          <button
+            type="button"
+            class="reset-button"
+            :disabled="isMutating || !hasFilters"
+            @click="resetFilters"
+          >
+            重置筛选
           </button>
         </div>
 
@@ -69,6 +109,7 @@
               type="text"
               placeholder="输入任务标题"
               maxlength="100"
+              :disabled="savingTask"
               required
             />
           </div>
@@ -82,6 +123,7 @@
               placeholder="添加任务描述（可选）"
               maxlength="2000"
               rows="3"
+              :disabled="savingTask"
             ></textarea>
           </div>
 
@@ -89,7 +131,11 @@
             <div class="form-group">
               <label for="task-priority">优先级</label>
 
-              <select id="task-priority" v-model.number="newTask.priority">
+              <select
+                id="task-priority"
+                v-model.number="newTask.priority"
+                :disabled="savingTask"
+              >
                 <option :value="1">高优先级</option>
                 <option :value="2">中优先级</option>
                 <option :value="3">低优先级</option>
@@ -105,6 +151,7 @@
                 type="text"
                 placeholder="例如：学习"
                 maxlength="30"
+                :disabled="savingTask"
               />
             </div>
           </div>
@@ -117,6 +164,7 @@
               v-model="newTask.dueDate"
               type="date"
               :min="taskDateMin"
+              :disabled="savingTask"
             />
           </div>
 
@@ -151,30 +199,30 @@
           {{ updateError }}
         </p>
 
-        <!-- 任务列表 -->
+        <!-- 任务列表标题 -->
         <div class="list-heading">
           <span>任务</span>
           <span>操作 / 状态 / 截止日期</span>
         </div>
 
+        <!-- 加载状态 -->
         <div v-if="loading" class="feedback">正在加载任务...</div>
 
+        <!-- 查询失败 -->
         <div v-else-if="errorMessage" class="feedback">
           <p>{{ errorMessage }}</p>
 
           <button type="button" @click="loadTasks">重新加载</button>
         </div>
 
-        <div v-else-if="filteredTasks.length === 0" class="feedback">
+        <!-- 空列表 -->
+        <div v-else-if="tasks.length === 0" class="feedback">
           暂无符合条件的任务
         </div>
 
+        <!-- 任务列表 -->
         <div v-else class="task-list">
-          <article
-            v-for="task in filteredTasks"
-            :key="task.id"
-            class="task-row"
-          >
+          <article v-for="task in tasks" :key="task.id" class="task-row">
             <!-- 任务完成按钮 -->
             <button
               type="button"
@@ -271,6 +319,64 @@
             </div>
           </article>
         </div>
+
+        <!-- 分页区域 -->
+        <div v-if="!loading && !errorMessage" class="pagination">
+          <div class="pagination-info">
+            <span>
+              显示 {{ firstRecord }} - {{ lastRecord }} 项， 共 {{ total }} 项
+            </span>
+
+            <select
+              v-model.number="pageSize"
+              class="page-size-select"
+              aria-label="每页任务数量"
+              :disabled="taskBusy"
+              @change="changePageSize"
+            >
+              <option :value="10">10条/页</option>
+              <option :value="20">20条/页</option>
+              <option :value="50">50条/页</option>
+            </select>
+          </div>
+
+          <div class="pagination-controls">
+            <button
+              type="button"
+              class="page-button"
+              :disabled="taskBusy || currentPage <= 1"
+              @click="changePage(currentPage - 1)"
+            >
+              上一页
+            </button>
+
+            <button
+              v-for="page in visiblePages"
+              :key="page"
+              type="button"
+              class="page-button page-number"
+              :class="{ active: page === currentPage }"
+              :aria-current="page === currentPage ? 'page' : undefined"
+              :disabled="taskBusy || page === currentPage"
+              @click="changePage(page)"
+            >
+              {{ page }}
+            </button>
+
+            <button
+              type="button"
+              class="page-button"
+              :disabled="taskBusy || currentPage >= displayPages"
+              @click="changePage(currentPage + 1)"
+            >
+              下一页
+            </button>
+
+            <span class="page-summary">
+              {{ currentPage }} / {{ displayPages }}
+            </span>
+          </div>
+        </div>
       </div>
     </main>
 
@@ -284,7 +390,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 
 import * as taskApi from "../api/task";
 
@@ -295,8 +401,31 @@ import TaskDetail from "../components/TaskDetail.vue";
 const tasks = ref([]);
 const loading = ref(true);
 const errorMessage = ref("");
+
+// 查询条件
 const keyword = ref("");
 const currentStatus = ref("all");
+const currentPriority = ref("");
+const currentCategory = ref("");
+
+// 分页状态
+const currentPage = ref(1);
+const pageSize = ref(10);
+const total = ref(0);
+const totalPages = ref(0);
+
+// 全局任务数量
+const taskCounts = ref({
+  all: 0,
+  0: 0,
+  1: 0,
+  2: 0,
+});
+
+// 搜索防抖与请求控制
+let searchTimer = null;
+let requestVersion = 0;
+let disposed = false;
 
 // 任务状态修改与删除
 const updatingTaskId = ref(null);
@@ -315,15 +444,27 @@ const editingTaskId = ref(null);
 // 保存编辑任务时的原始截止日期
 const originalDueDate = ref("");
 
-// 避免多个任务修改请求同时执行
-const taskBusy = computed(
+// 是否正在执行数据库修改操作
+const isMutating = computed(
   () =>
     updatingTaskId.value !== null ||
     deletingTaskId.value !== null ||
     savingTask.value,
 );
 
-// 任务表单数据
+// 是否禁止任务操作
+const taskBusy = computed(() => loading.value || isMutating.value);
+
+// 是否存在筛选条件
+const hasFilters = computed(
+  () =>
+    keyword.value.trim() !== "" ||
+    currentStatus.value !== "all" ||
+    currentPriority.value !== "" ||
+    currentCategory.value.trim() !== "",
+);
+
+// 空任务表单
 const createEmptyTask = () => ({
   title: "",
   description: "",
@@ -375,47 +516,223 @@ const priorityLabels = {
   3: "低优先级",
 };
 
-// 统计各状态任务数量
+// 获取全局任务数量
 const getCount = (status) => {
-  if (status === "all") {
-    return tasks.value.length;
-  }
-
-  return tasks.value.filter((task) => String(task.status) === status).length;
+  return taskCounts.value[status] ?? 0;
 };
 
-// 根据状态和关键词筛选任务
-const filteredTasks = computed(() => {
-  const search = keyword.value.trim().toLowerCase();
+// 至少显示一页
+const displayPages = computed(() => Math.max(1, totalPages.value));
 
-  return tasks.value.filter((task) => {
-    const matchesStatus =
-      currentStatus.value === "all" ||
-      String(task.status) === currentStatus.value;
+// 当前页第一条记录的序号
+const firstRecord = computed(() => {
+  if (total.value === 0 || tasks.value.length === 0) {
+    return 0;
+  }
 
-    const matchesKeyword =
-      !search ||
-      (task.title || "").toLowerCase().includes(search) ||
-      (task.description || "").toLowerCase().includes(search);
-
-    return matchesStatus && matchesKeyword;
-  });
+  return (currentPage.value - 1) * pageSize.value + 1;
 });
 
-// 查询任务列表
+// 当前页最后一条记录的序号
+const lastRecord = computed(() => {
+  if (total.value === 0 || tasks.value.length === 0) {
+    return 0;
+  }
+
+  return Math.min(
+    (currentPage.value - 1) * pageSize.value + tasks.value.length,
+    total.value,
+  );
+});
+
+// 计算需要显示的页码，最多显示5个
+const visiblePages = computed(() => {
+  const pages = displayPages.value;
+  const maxVisible = 5;
+
+  let start = Math.max(1, currentPage.value - Math.floor(maxVisible / 2));
+
+  let end = Math.min(pages, start + maxVisible - 1);
+
+  start = Math.max(1, end - maxVisible + 1);
+
+  const result = [];
+
+  for (let page = start; page <= end; page++) {
+    result.push(page);
+  }
+
+  return result;
+});
+
+// 构造分页查询参数
+const buildQueryParams = () => {
+  return {
+    page: currentPage.value,
+    size: pageSize.value,
+
+    keyword: keyword.value.trim() || undefined,
+
+    status:
+      currentStatus.value === "all" ? undefined : Number(currentStatus.value),
+
+    priority:
+      currentPriority.value === "" ? undefined : Number(currentPriority.value),
+
+    category: currentCategory.value.trim() || undefined,
+  };
+};
+
+// 清除搜索定时器
+const clearSearchTimer = () => {
+  if (searchTimer !== null) {
+    clearTimeout(searchTimer);
+
+    searchTimer = null;
+  }
+};
+
+// 分页查询任务列表
 const loadTasks = async () => {
+  if (disposed) {
+    return;
+  }
+
+  clearSearchTimer();
+
+  const version = ++requestVersion;
+
   loading.value = true;
   errorMessage.value = "";
 
   try {
-    const response = await taskApi.getTasks();
+    while (true) {
+      const response = await taskApi.getTaskPage(buildQueryParams());
 
-    tasks.value = response.data;
+      // 忽略已经过期的请求结果
+      if (disposed || version !== requestVersion) {
+        return;
+      }
+
+      const data = response.data;
+
+      const lastPage = Math.max(1, data.pages);
+
+      // 删除最后一页的最后一条任务后自动回退
+      if (currentPage.value > lastPage) {
+        currentPage.value = lastPage;
+
+        continue;
+      }
+
+      tasks.value = data.records;
+      total.value = data.total;
+      totalPages.value = data.pages;
+      currentPage.value = data.page;
+      pageSize.value = data.size;
+      taskCounts.value = data.counts;
+
+      break;
+    }
   } catch (error) {
+    if (disposed || version !== requestVersion) {
+      return;
+    }
+
+    tasks.value = [];
+
     errorMessage.value = error.response?.data?.message || "任务加载失败";
   } finally {
-    loading.value = false;
+    // 只有最新请求可以结束加载状态
+    if (!disposed && version === requestVersion) {
+      loading.value = false;
+    }
   }
+};
+
+// 搜索防抖
+const scheduleSearch = () => {
+  if (isMutating.value) {
+    return;
+  }
+
+  clearSearchTimer();
+
+  // 立即使此前的查询请求失效
+  requestVersion++;
+
+  currentPage.value = 1;
+  loading.value = true;
+  errorMessage.value = "";
+
+  searchTimer = setTimeout(() => {
+    searchTimer = null;
+
+    loadTasks();
+  }, 300);
+};
+
+// 应用筛选条件
+const applyFilters = () => {
+  if (isMutating.value) {
+    return;
+  }
+
+  currentPage.value = 1;
+
+  loadTasks();
+};
+
+// 切换任务状态筛选
+const changeStatus = (status) => {
+  if (isMutating.value || currentStatus.value === status) {
+    return;
+  }
+
+  currentStatus.value = status;
+
+  applyFilters();
+};
+
+// 重置所有筛选条件
+const resetFilters = () => {
+  if (isMutating.value) {
+    return;
+  }
+
+  keyword.value = "";
+  currentStatus.value = "all";
+  currentPriority.value = "";
+  currentCategory.value = "";
+
+  applyFilters();
+};
+
+// 切换页码
+const changePage = (page) => {
+  if (
+    taskBusy.value ||
+    page < 1 ||
+    page > displayPages.value ||
+    page === currentPage.value
+  ) {
+    return;
+  }
+
+  currentPage.value = page;
+
+  loadTasks();
+};
+
+// 修改每页任务数量
+const changePageSize = () => {
+  if (isMutating.value) {
+    return;
+  }
+
+  currentPage.value = 1;
+
+  loadTasks();
 };
 
 // 打开任务详情
@@ -448,6 +765,7 @@ const toggleTaskForm = () => {
 
   if (showCreate.value) {
     closeTaskForm();
+
     return;
   }
 
@@ -495,6 +813,7 @@ const saveTask = async () => {
 
   if (!newTask.value.title.trim()) {
     createError.value = "任务标题不能为空";
+
     return;
   }
 
@@ -512,15 +831,17 @@ const saveTask = async () => {
     if (editingTaskId.value === null) {
       // 新建任务
       await taskApi.createTask(payload);
+
+      // 新任务按创建时间排列在第一页
+      currentPage.value = 1;
     } else {
       // 编辑任务
       await taskApi.updateTask(editingTaskId.value, payload);
     }
 
-    showCreate.value = false;
+    closeTaskForm();
 
-    resetTaskForm();
-
+    // 重新获取分页结果与全局统计
     await loadTasks();
   } catch (error) {
     createError.value = error.response?.data?.message || "保存任务失败";
@@ -547,11 +868,8 @@ const updateTaskStatus = async (taskId, status) => {
   try {
     await taskApi.updateTaskStatus(taskId, status);
 
-    const currentTask = tasks.value.find((item) => item.id === taskId);
-
-    if (currentTask) {
-      currentTask.status = status;
-    }
+    // 状态变化可能导致任务不再满足当前筛选条件
+    await loadTasks();
   } catch (error) {
     updateError.value = error.response?.data?.message || "任务状态修改失败";
 
@@ -581,11 +899,12 @@ const deleteTask = async (task) => {
   try {
     await taskApi.deleteTask(task.id);
 
-    tasks.value = tasks.value.filter((item) => item.id !== task.id);
-
     if (editingTaskId.value === task.id) {
       closeTaskForm();
     }
+
+    // 删除后重新获取分页数据
+    await loadTasks();
   } catch (error) {
     updateError.value = error.response?.data?.message || "任务删除失败";
   } finally {
@@ -595,6 +914,15 @@ const deleteTask = async (task) => {
 
 // 页面加载后查询任务
 onMounted(loadTasks);
+
+// 页面卸载时清理定时器并使未完成的查询失效
+onBeforeUnmount(() => {
+  disposed = true;
+
+  clearSearchTimer();
+
+  requestVersion++;
+});
 </script>
 
 <style scoped>
@@ -656,6 +984,11 @@ onMounted(loadTasks);
   font-weight: 600;
 }
 
+.nav-item:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .nav-count {
   color: #999;
   font-size: 12px;
@@ -706,12 +1039,12 @@ onMounted(loadTasks);
   white-space: nowrap;
 }
 
-/* 工具栏 */
+/* 搜索工具栏 */
 .toolbar {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 28px;
+  margin-bottom: 14px;
 }
 
 .search-input {
@@ -747,6 +1080,68 @@ onMounted(loadTasks);
 }
 
 .create-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* 筛选工具栏 */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 28px;
+}
+
+.filter-select,
+.category-input {
+  padding: 8px 12px;
+  border: 1px solid #e5e5e5;
+  border-radius: 6px;
+  background: #fff;
+  color: #666;
+  outline: none;
+  font-size: 13px;
+}
+
+.filter-select {
+  min-width: 120px;
+  cursor: pointer;
+}
+
+.category-input {
+  width: 150px;
+  min-width: 0;
+}
+
+.filter-select:focus,
+.category-input:focus {
+  border-color: #7ca795;
+}
+
+.reset-button {
+  padding: 8px 12px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #888;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.reset-button:hover {
+  background: #f4f4f4;
+  color: #397c65;
+}
+
+.reset-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.filter-select:disabled,
+.category-input:disabled,
+.search-input:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -807,6 +1202,13 @@ onMounted(loadTasks);
 .form-group textarea:focus,
 .form-group select:focus {
   border-color: #7ca795;
+}
+
+.form-group input:disabled,
+.form-group textarea:disabled,
+.form-group select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .form-row {
@@ -963,6 +1365,7 @@ onMounted(loadTasks);
 
 .task-meta {
   display: flex;
+  flex-wrap: wrap;
   gap: 9px;
   font-size: 12px;
   color: #999;
@@ -1093,6 +1496,89 @@ onMounted(loadTasks);
   cursor: pointer;
 }
 
+/* 分页区域 */
+.pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding-top: 24px;
+}
+
+.pagination-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: #999;
+  font-size: 12px;
+}
+
+.page-size-select {
+  padding: 7px 9px;
+  border: 1px solid #e5e5e5;
+  border-radius: 6px;
+  background: #fff;
+  color: #666;
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+}
+
+.page-size-select:focus {
+  border-color: #7ca795;
+}
+
+.page-size-select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.page-button {
+  min-width: 32px;
+  padding: 7px 10px;
+  border: 1px solid #e5e5e5;
+  border-radius: 6px;
+  background: #fff;
+  color: #666;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.page-button:hover:not(:disabled) {
+  border-color: #7ca795;
+  color: #397c65;
+}
+
+.page-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.page-button.active {
+  border-color: #397c65;
+  background: #397c65;
+  color: #fff;
+  opacity: 1;
+  cursor: default;
+}
+
+.page-summary {
+  margin-left: 6px;
+  color: #999;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 /* 移动端适配 */
 @media (max-width: 720px) {
   .workspace {
@@ -1149,6 +1635,14 @@ onMounted(loadTasks);
     flex-basis: 100%;
   }
 
+  .filter-bar {
+    gap: 8px;
+  }
+
+  .category-input {
+    flex: 1;
+  }
+
   .form-row {
     flex-direction: column;
   }
@@ -1161,6 +1655,15 @@ onMounted(loadTasks);
     max-width: 130px;
     flex-wrap: wrap;
     justify-content: flex-end;
+  }
+
+  .pagination {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .pagination-controls {
+    width: 100%;
   }
 }
 </style>
